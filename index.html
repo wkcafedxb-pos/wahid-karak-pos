@@ -482,15 +482,20 @@ const MOBILE_MAIN=['sell','orders','today','customers'];
 const LOCKED=new Set(['menu','close','reports','staff','setup','expenses']);
 const RO_OK=new Set(['reports','expenses','close','menu']);
 const STAFF_OK=new Set(['expenses','close']);
+/* a signed-in account only sees the sections it can open (PIN-only setups keep showing them so the PIN can be entered) */
+function canView(k){if(S.duty==='delivery')return k==='orders';if(k==='sell'&&S.role==='accountant')return false;if(!LOCKED.has(k)||isManagerUnlocked())return true;
+  if(S.mode==='readonly'&&RO_OK.has(k))return true;if(S.role==='staff'&&STAFF_OK.has(k))return true;return !S.role}
 
 /* ---------- shell ---------- */
 function paintRail(){
   const kcount=S.duty==='delivery'?myDeliveries().length:kitchenQueue().filter(k=>k.status!=='ready').length+(S.role&&S.role!=='accountant'?webNew().length:0);
   $('#rail').innerHTML=`<div class="brand"><b>Wahid<br>Karak</b><span>POS</span></div>`+
-   VIEWS.filter(([k])=>S.duty!=='delivery'||k==='orders').map(([k,l])=>`<button class="nav ${UI.view===k?'on':''} ${MOBILE_MAIN.includes(k)?'':'x'}" data-a="go" data-v="${k}" aria-label="${l}">${icon(k)}<span>${l}${k==='orders'&&kcount?` (${kcount})`:''}</span></button>`).join('')+
+   VIEWS.filter(([k])=>canView(k)).map(([k,l])=>`<button class="nav ${UI.view===k?'on':''} ${MOBILE_MAIN.includes(k)?'':'x'}" data-a="go" data-v="${k}" aria-label="${l}">${icon(k)}<span>${l}${k==='orders'&&kcount?` (${kcount})`:''}</span></button>`).join('')+
+   (S.role==='staff'&&S.settings.managerPin&&!isManagerUnlocked()?`<button class="nav x" data-a="go" data-v="reports" aria-label="Manager PIN">${icon('setup')}<span>Manager PIN</span></button>`:'')+
    (S.duty==='delivery'?'':`<button class="nav mob-more" data-a="more" aria-label="More">${icon('more')}<span>More</span></button>`)+`<div class="spacer"></div>${S.user?`<button class="nav ${S.duty==='delivery'?'':'x'}" data-a="signOut" title="${esc(S.user.email||'')}">${icon('staff')}<span>Sign out</span></button>`:''}`;
 }
 function paint(){
+  if(UI.view==='sell'&&S.role==='accountant')UI.view='today';
   paintRail();
   const v=$('#view');
   document.querySelector('.app').classList.toggle('solo',S.auth==='out'||S.auth==='pending');
@@ -1705,7 +1710,7 @@ const A={
   install:()=>{if(installEvt){installEvt.prompt();installEvt=null;paint()}},
   go:d=>{if($('#modal').innerHTML)closeModal();go(d.v)},
   signOut:()=>{if(AUTH)AUTH.signOut().then(()=>location.reload());},toSignup:()=>{UI.signup=true;paint()},toLogin:()=>{UI.signup=false;paint()},
-  forgot:()=>{const e=($('#lgE')||{}).value;if(!e){toast('Type your email first.');return}AUTH.sendPasswordResetEmail(e).then(()=>toast('Password reset email sent'),x=>toast(authMsg(x)))},more:()=>openModal(`<div class="dlg-h"><h2>More</h2><button class="btn ghost" data-close>Close</button></div><div class="dlg-b"><div class="morebox">${VIEWS.filter(v=>!MOBILE_MAIN.includes(v[0])).map(([k,l])=>`<button class="nav" data-a="go" data-v="${k}">${icon(k)}<span>${l}</span></button>`).join('')}</div></div>`),
+  forgot:()=>{const e=($('#lgE')||{}).value;if(!e){toast('Type your email first.');return}AUTH.sendPasswordResetEmail(e).then(()=>toast('Password reset email sent'),x=>toast(authMsg(x)))},more:()=>openModal(`<div class="dlg-h"><h2>More</h2><button class="btn ghost" data-close>Close</button></div><div class="dlg-b"><div class="morebox">${VIEWS.filter(v=>!MOBILE_MAIN.includes(v[0])&&canView(v[0])).map(([k,l])=>`<button class="nav" data-a="go" data-v="${k}">${icon(k)}<span>${l}</span></button>`).join('')}</div></div>`),
   otype:d=>{cart.type=d.v;if(d.v!=='dine')cart.table='';if(d.v!=='deliv')cart.plat='';saveCart();paint()},
   table:d=>{const busy=Object.values(S.tickets).find(t=>t.table===d.v&&t.id!==cart.ticket);if(busy){if(cart.lines.length&&!cart.ticket){toast(d.v+' has an open bill. Hold this order first.');return}recallTicket(busy.id);return}cart.table=d.v;saveCart();paint()},
   plat:d=>{cart.plat=d.v;saveCart();paint()},
