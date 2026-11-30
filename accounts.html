@@ -403,7 +403,7 @@ function activeDays(R,from,to){const s=new Set();R.orders.forEach(o=>s.add(o.dat
 async function syncPos(from,to,silent){if(A.sync.busy||!canWrite())return;A.sync.busy=true;A.sync.msg='Reading the POS…';if(!silent)paint();
   const t=today();from=from<(A.set.start||from)?A.set.start:from;let posted=0,removed=0;const changed=[];
   try{const R=await fetchPos(from,to);
-    for(const d of activeDays(R,from,to)){if(d>=t&&!(R.closes[d]&&R.closes[d].closed))continue;
+    for(const d of activeDays(R,from,to)){if(d>t)continue;
       const sub={orders:R.orders,exps:R.exps,movs:R.movs,purs:R.purs,cust:R.cust,close:R.closes[d],next:R.closes[addDays(d,1)]};
       const day=buildPosDay(d,sub);const h=hash(JSON.stringify([day.lines,day.docs,day.closed]));const cur=A.pos[d];
       if(cur&&cur.h===h)continue;
@@ -585,7 +585,7 @@ function printEntry(e){const c=checkLines(e.lines);printReport(SRC_N[e.src]==='J
 /* ---------- POS DAYS ---------- */
 RENDER.pos=function(){const list=Object.values(A.pos).sort((a,b)=>b.date.localeCompare(a.date));const ch=A.sync.changedLocked;
   return `<div class="topbar"><h1>POS days</h1>${syncChip()}</div>
-  <div class="alert info" style="margin-bottom:12px"><div class="grow">Each day in the till becomes one journal entry here: sales and VAT by payment type, cost of materials, khata payments, expenses, supplier bills and payments, wastage, delivery cash and the cash over/short from Day close. Today is posted once the day is closed.${A.sync.msg?`<div class="small" style="margin-top:4px"><b>${esc(A.sync.msg)}</b></div>`:''}</div></div>
+  <div class="alert info" style="margin-bottom:12px"><div class="grow">Each day in the till becomes one journal entry here: sales and VAT by payment type, cost of materials, khata payments, expenses, supplier bills and payments, wastage, delivery cash and the cash over/short from Day close. Today shows straight away as <b>Not closed</b> and is completed when the day is closed. While Accounts is open it re-reads the POS every few minutes and whenever you come back to this tab.${A.sync.msg?`<div class="small" style="margin-top:4px"><b>${esc(A.sync.msg)}</b></div>`:''}</div></div>
   ${ch.length?`<div class="alert bad" style="margin-bottom:12px"><div class="grow">These days changed in the POS after the period was locked, so the books still show the old figures: ${ch.map(dstr).join(', ')}.</div></div>`:''}
   <div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="small muted">${list.length} days posted since ${dstr(A.set.start)}</span>${canWrite()?`<div class="row"><input type="date" id="rsFrom" value="${esc(A.set.start)}" style="width:auto"><button class="btn sm" data-a="resync">Re-read from this date</button></div>`:''}</div>
   ${list.length?`<div class="tbl-wrap"><table><thead><tr><th>Day</th><th class="r">Bills</th><th class="r">Sales incl. VAT</th><th class="r">VAT</th><th>Till</th><th class="r">Cash over/short</th><th></th></tr></thead><tbody>${list.map(p=>{const os=p.lines.filter(l=>l.a==='6950').reduce((s,l)=>s+l.cr-l.dr,0);
@@ -1112,6 +1112,8 @@ document.addEventListener('submit',async e=>{if(e.target.dataset.f!=='setCo')ret
 
 /* ---------- data ---------- */
 let autoSynced=false;
+function quickSync(){if(!A.ready||!A.set.start||!canWrite()||A.sync.busy)return;if(Date.now()-(A.sync.last||0)<60000)return;const f=addDays(today(),-7);syncPos(f<A.set.start?A.set.start:f,today(),true)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)quickSync()});window.addEventListener('focus',quickSync);setInterval(quickSync,180000);
 function subscribe(){const err=e=>{console.warn(e);if(e&&e.code==='permission-denied'){A.auth='denied';paint()}};
   const done=k=>{A.loaded[k]=1;if(!A.ready&&['set','j','pos'].every(x=>A.loaded[x])){A.ready=true;
       const ls=lsGet('wk_acc_sync',null);if(ls){A.sync.last=ls.last;A.sync.changedLocked=ls.changed||[]}}
