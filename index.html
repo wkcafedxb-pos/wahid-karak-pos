@@ -203,6 +203,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--surface-2)}
 .change{font-family:var(--f-display);font-weight:800;font-size:2rem}
 .receipt{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px;font-family:var(--f-mono);font-size:.78rem;white-space:pre;overflow-x:auto;line-height:1.5}
 .token{font-family:var(--f-display);font-weight:800;font-size:3.6rem;line-height:1;color:var(--karak)}
+.pinbox{-webkit-text-security:disc;text-security:disc;letter-spacing:.2em}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:80;font-weight:600;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
 .denoms{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .denoms label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
@@ -517,8 +518,8 @@ function loginHtml(){return `<div class="panel" style="max-width:400px;margin:8v
  <button class="btn pri big">${UI.signup?'Create account':'Sign in'}</button></form>
  <div class="row" style="justify-content:space-between;margin-top:10px">${UI.signup?'<button class="btn ghost" data-a="toLogin">I have an account</button>':'<button class="btn ghost" data-a="forgot">Forgot password</button><button class="btn ghost" data-a="toSignup">New staff? Create account</button>'}</div></div>`}
 function pendingHtml(){return `<div class="panel" style="max-width:440px;margin:10vh auto 0"><h1>Waiting for approval</h1><p>You are signed in as <b>${esc(S.user&&S.user.email)}</b>. Ask the owner to open <b>Settings → Team</b> and give you a role. This page opens by itself once approved.</p><button class="btn" data-a="signOut">Sign out</button></div>`}
-function lockScreen(){if(S.role)return `<div class="panel" style="max-width:420px;margin:10vh auto 0"><h2>For managers</h2><p class="muted">Your account (${esc(S.role)}) can't open this section. Ask the owner, or sign in with a manager account.</p>${S.settings.managerPin?`<form data-f="unlock" class="stack"><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="Manager PIN (view only)"><button class="btn">Unlock to view</button></form>`:''}</div>`;return `<div class="panel" style="max-width:380px;margin:12vh auto 0" ><h2>Manager PIN</h2><p class="muted small">This section is for the manager. Enter the PIN set in Settings.</p>
- <form data-f="unlock" class="stack"><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"><button class="btn pri">Unlock</button></form></div>`}
+function lockScreen(){if(S.role)return `<div class="panel" style="max-width:420px;margin:10vh auto 0"><h2>For managers</h2><p class="muted">Your account (${esc(S.role)}) can't open this section. Ask the owner, or sign in with a manager account.</p>${S.settings.managerPin?`<form data-f="unlock" class="stack"><input id="pinIn" type="text" class="pinbox" inputmode="numeric" autocomplete="off" data-lpignore="true" placeholder="Manager PIN (view only)"><button class="btn">Unlock to view</button></form>`:''}</div>`;return `<div class="panel" style="max-width:380px;margin:12vh auto 0" ><h2>Manager PIN</h2><p class="muted small">This section is for the manager. Enter the PIN set in Settings.</p>
+ <form data-f="unlock" class="stack"><input id="pinIn" type="text" class="pinbox" inputmode="numeric" autocomplete="off" data-lpignore="true" placeholder="PIN"><button class="btn pri">Unlock</button></form></div>`}
 function go(v){if(!VIEWS.some(x=>x[0]===v))v='sell';UI.view=v;UI.cartOpen=false;if(location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}}paint();$('#view').scrollTop=0}
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==UI.view)go(h)});
 
@@ -546,10 +547,11 @@ function stockWarn(id,proceed){const it=Object.assign({id},S.menu.items[id]);con
     const bk=d.querySelector('#swBack');if(bk)bk.onclick=()=>{closeModal();setSoldOut(id,false)};
     const rv=d.querySelector('#swRecv');if(rv)rv.onclick=()=>{closeModal();purForm({lines:[{i:x.lim}],sup:v.sup})}})}
 RENDER.sell=function(){
+  {const cs=S.staff.items[cashier];if(cs&&(cs.role==='Delivery'||cs.active===false)){cashier='';lsSet('wk_cashier','')}}
   const items=menuItems().filter(i=>i.active!==false);
   const stock=stockNow();
   const cats=S.menu.cats||[];
-  const q=UI.q.trim().toLowerCase();
+  if(/^\S+@\S+\.\S+$/.test(UI.q.trim()))UI.q='';const q=UI.q.trim().toLowerCase();
   if(!items.length)return `<div class="empty" style="margin-top:10vh"><b>No menu items yet</b>Add your karak, snacks and juices in <a href="#menu">Menu</a>, then come back to ring sales.</div>`;
   const inCart={};cart.lines.forEach(l=>inCart[l.i]=(inCart[l.i]||0)+l.q);
   const stx={};items.forEach(i=>stx[i.id]=itemStock(i,stock,inCart[i.id]||0));
@@ -568,7 +570,7 @@ RENDER.sell=function(){
       <div class="row"><button class="chip ${nT?'hot':''}" data-a="tickets" title="${nT?nT+' open order'+(nT>1?'s':'')+' waiting':'No open orders'}">${nT?'● ':''}Open orders <b class="num">${nT}</b>${(()=>{const o=Object.values(S.tickets).filter(x=>x.cod&&x.rider).length;return o?` <span style="font-weight:600">· ${o} out</span>`:''})()}</button><button class="chip" data-a="pickCashier">${icon('staff').replace('<svg','<svg width="16" height="16"')} ${esc(cashier?staffName(cashier):'Choose cashier')}</button></div>
     </div>
     ${typeExtra()}
-    <div class="row" style="flex-wrap:nowrap"><input id="q" type="search" placeholder="Search menu or item code" value="${esc(UI.q)}" autocomplete="off" style="flex:1"></div>
+    <div class="row" style="flex-wrap:nowrap"><input id="q" type="search" name="wk-menu-search" placeholder="Search menu or item code" value="${esc(UI.q)}" autocomplete="off" data-lpignore="true" data-form-type="other" style="flex:1"></div>
     <div class="cats"><button class="chip ${UI.cat==='all'?'on':''}" data-a="cat" data-v="all">All</button>${nLow||nOut?`<button class="chip warnchip ${UI.cat==='low'?'on':''}" data-a="cat" data-v="low" title="Items that are low or out of stock">⚠ ${[nOut?nOut+' out':'',nLow?nLow+' low':''].filter(Boolean).join(' · ')}</button>`:''}${items.some(i=>i.fav)?`<button class="chip ${UI.cat==='fav'?'on':''}" data-a="cat" data-v="fav">★ Quick</button>`:''}${cats.map(c=>`<button class="chip ${UI.cat===c.id?'on':''}" data-a="cat" data-v="${c.id}">${esc(c.name)}</button>`).join('')}</div>
     ${UI.cat==='low'?`<div class="legend"><span><i style="background:var(--warn)"></i>Low: a few left</span><span><i style="background:var(--bad)"></i>Out of stock</span><span><i style="background:var(--muted)"></i>Sold out today</span><a href="#stock" style="margin-left:auto;color:var(--karak);font-weight:600">Open materials</a></div>`:''}
     <div class="tiles" id="tiles">${tiles||'<div class="empty">Nothing matches that search.</div>'}</div>
@@ -608,7 +610,7 @@ function cartHtml(){
     <button class="btn ${cart.type==='deliv'&&cart.plat==='own'&&DB&&DB.fb?'two':'pri'} big" data-a="pay" ${cart.lines.length&&S.mode!=='readonly'?'':'disabled'}>${cart.type==='deliv'&&cart.plat==='own'&&DB&&DB.fb?`<b>Charge now ${aed(t.total)}</b><small>${cart.ticket&&S.tickets[cart.ticket]&&S.tickets[cart.ticket].cod?'only if the money is already here at the counter':'customer already paid'}</small>`:'Charge '+aed(t.total)}</button>
    </div>`;
 }
-function afterSell(){const q=$('#q');if(q){q.oninput=()=>{UI.q=q.value;const pos=q.selectionStart;paint();const n=$('#q');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
+function afterSell(){const q=$('#q');if(q){q.oninput=()=>{if(/^\S+@\S+\.\S+$/.test(q.value.trim())&&!UI.q){q.value='';return}UI.q=q.value;const pos=q.selectionStart;paint();const n=$('#q');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
   q.onkeydown=e=>{if(e.key==='Enter'){const f=$('#tiles .tile');if(f){f.click();UI.q='';paint();$('#q').focus()}}}}
   const da=$('#dAddr');if(da)da.onchange=()=>{cart.addr=da.value;saveCart()};const dp=$('#dPhone');if(dp)dp.onchange=()=>{cart.phone=dp.value;saveCart()};
   const ci=$('#carIn');if(ci)ci.onchange=()=>{cart.car=ci.value;saveCart()};}
@@ -832,10 +834,10 @@ function pickCustomer(after){
     const cx=d.querySelector('#cx');if(cx)cx.onclick=()=>{cart.cust='';saveCart();closeModal();repaintCart()};
     d.querySelector('#cn').onclick=()=>{closeModal();custForm(null,id=>{cart.cust=id;saveCart();repaintCart();if(after)after()})}});
 }
-function pickCashier(){const list=staffList().filter(s=>s.active!==false);
+function pickCashier(){const list=staffList().filter(s=>s.active!==false&&s.role!=='Delivery');
   if(!list.length){toast('Add staff in Staff first.');return}
   openModal(`<div class="dlg-h"><h2>Who is on the counter?</h2><button class="btn ghost" data-close>Close</button></div>
-   <div class="dlg-b"><div class="morebox">${list.map(s=>`<button class="nav" data-s="${s.id}"><b style="font-size:1rem">${esc(s.name)}</b><span class="small muted">${esc(s.role||'')}</span></button>`).join('')}</div><div id="pinRow" hidden><input id="spin" type="password" inputmode="numeric" placeholder="PIN"></div></div>`,d=>{
+   <div class="dlg-b"><div class="morebox">${list.map(s=>`<button class="nav" data-s="${s.id}"><b style="font-size:1rem">${esc(s.name)}</b><span class="small muted">${esc(s.role||'')}</span></button>`).join('')}</div><div id="pinRow" hidden><input id="spin" type="text" class="pinbox" inputmode="numeric" autocomplete="off" data-lpignore="true" placeholder="PIN"></div></div>`,d=>{
     d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const s=S.staff.items[b.dataset.s];
       const done=()=>{cashier=b.dataset.s;lsSet('wk_cashier',cashier);if((s.role==='Manager'||s.role==='Owner')&&s.pin)ssSet('wk_mgr','1');closeModal();paint();toast(s.name+' is on the counter')};
       if(!s.pin)return done();const pr=d.querySelector('#pinRow');pr.hidden=false;const pi=d.querySelector('#spin');pi.value='';pi.focus();
