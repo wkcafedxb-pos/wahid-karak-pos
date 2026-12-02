@@ -1022,14 +1022,33 @@ function platForm(){const pl=A.posSet.platforms||[];const bal=partyBalances('111
     try{await saveEntry({src:'plat',date:dt,ref:d.querySelector('#pf_r').value.trim(),memo:'Payout from '+partyName('x:'+pid),lines:[{a:d.querySelector('#pf_b').value,dr:r2(g-c-v-o),cr:0},{a:'6600',dr:c,cr:0,vb:v?'P':''},{a:'1300',dr:v,cr:0,vb:'P'},{a:'6620',dr:o,cr:0},{a:'1110',dr:0,cr:g,p:'x:'+pid}]});closeModal();toast('Saved')}catch(x){fail(x)}}})}
 
 /* ---------- pay a supplier (bills on credit entered here) ---------- */
-function paySupForm(p,amt){const owed=Object.entries(partyBalances('2000',today())).filter(([,v])=>v<-0.004);if(!owed.length){toast('No supplier is owed money.');return}
+/* ---------- pay a supplier: POS bills are marked paid in the POS itself, so the till and the books always agree ---------- */
+const POS_PM={bank:'Bank transfer',cheque:'Cheque',card:'Card',cash:'Cash from the till drawer',cashout:'Cash paid by the owner'};
+async function paySupForm(p,amt){const owed=Object.entries(partyBalances('2000','9999-12-31')).filter(([,v])=>v<-0.004);
+  let pos=[];try{const q=await DB.collection('pur').get();q.docs.forEach(d=>{const o=(d.data()||{}).o||{};for(const id in o){const x=o[id];if(x&&!x.del&&!x.paid&&x.sup)pos.push(Object.assign({},x,{id,_doc:d.id}))}})}catch(e){console.warn(e)}
+  const posSups=[...new Set(pos.map(x=>'s:'+x.sup))];const list=[...new Set(owed.map(x=>x[0]).concat(posSups))];
+  if(!list.length){toast('No supplier is owed money.');return}const bal=k=>-((owed.find(x=>x[0]===k)||[0,0])[1]);
   openModal(`<div class="dlg-h"><h2>Pay a supplier</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
-  <div class="alert"><div class="grow small">Bills entered in the POS (Materials → Purchases) should be paid in the POS too, so the till and the books agree. Use this for bills on credit entered here.</div></div>
-  <div class="fgrid"><label class="field"><span class="lbl">Supplier</span><select id="sp_p">${owed.map(([k,v])=>`<option value="${esc(k)}" ${k===p?'selected':''}>${esc(partyName(k))} · owed ${fmt(-v)}</option>`).join('')}</select></label><label class="field"><span class="lbl">Date</span><input id="sp_d" type="date" value="${today()}"></label>
-   <label class="field"><span class="lbl">Amount</span><input id="sp_a" type="number" step="0.01" value="${esc(amt||'')}"></label><label class="field"><span class="lbl">Paid from</span><select id="sp_f">${payFromOpts('1010',true)}</select></label><label class="field"><span class="lbl">Cheque / transfer ref.</span><input id="sp_r"></label></div></div>
-  <div class="dlg-f"><button class="btn pri" id="sp_go">Save payment</button></div>`,d=>{const fill=()=>{if(!amt){const v=owed.find(x=>x[0]===d.querySelector('#sp_p').value);d.querySelector('#sp_a').value=v?-v[1]:''}};d.querySelector('#sp_p').onchange=()=>{amt=0;fill()};fill();
-  d.querySelector('#sp_go').onclick=async()=>{const dt=d.querySelector('#sp_d').value;if(!dateGuard(dt))return;const a=r2(+d.querySelector('#sp_a').value||0);if(a<=0){toast('Enter the amount.');return}const pp=d.querySelector('#sp_p').value;
-    try{await saveEntry({src:'supp',date:dt,ref:d.querySelector('#sp_r').value.trim(),memo:'Paid '+partyName(pp),lines:[{a:'2000',dr:a,cr:0,p:pp},{a:d.querySelector('#sp_f').value,dr:0,cr:a}]});closeModal();toast('Payment saved')}catch(x){fail(x)}}})}
+  <div class="fgrid"><label class="field"><span class="lbl">Supplier</span><select id="sp_p">${list.map(k=>`<option value="${esc(k)}" ${k===p?'selected':''}>${esc(partyName(k))} · owed ${fmt(bal(k))}</option>`).join('')}</select></label><label class="field"><span class="lbl">Date paid</span><input id="sp_d" type="date" value="${today()}" max="${today()}"></label>
+   <label class="field"><span class="lbl">Paid by</span><select id="sp_m">${Object.entries(POS_PM).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label><label class="field"><span class="lbl">Cheque / transfer ref.</span><input id="sp_r"></label></div>
+  <div id="sp_body"></div></div><div class="dlg-f"><button class="btn pri" id="sp_go">Save payment</button></div>`,d=>{
+  const pick=()=>{const k=d.querySelector('#sp_p').value;const bills=pos.filter(x=>'s:'+x.sup===k).sort((a,b)=>a.date.localeCompare(b.date));const posT=r2(bills.reduce((s,x)=>s+(+x.total||0),0));const other=r2(bal(k)-posT);
+    const prev=manualEntries().filter(e=>e.src==='supp'&&e.lines.some(l=>l.a==='2000'&&l.p===k));const prevT=r2(prev.reduce((s,e)=>s+e.lines.filter(l=>l.a==='2000'&&l.p===k).reduce((x,l)=>x+l.dr,0),0));
+    d.querySelector('#sp_body').innerHTML=(bills.length?`<h3 style="margin:4px 0 0">Unpaid bills from the POS</h3><p class="small muted" style="margin:0">Ticked bills are marked <b>paid</b> in POS Materials → Purchases too.</p>
+     <table><tbody>${bills.map((x,i)=>`<tr><td><label class="row"><input type="checkbox" data-pb="${i}" checked> ${dstr(x.date)}${x.inv?' · inv '+esc(x.inv):''}</label></td><td class="r">${fmt(x.total)}</td></tr>`).join('')}<tr class="sub"><td>Paying now</td><td class="r" id="sp_t"></td></tr></tbody></table>`:'')+
+     (prev.length&&bills.length?`<div class="alert bad"><div class="grow small">${prev.length} earlier payment${prev.length>1?'s':''} to ${esc(partyName(k))} (${aed(prevT)}) ${prev.length>1?'were':'was'} saved only in Accounts. If ${prev.length>1?'they':'it'} paid these POS bills, void ${prev.length>1?'them':'it'} in Transactions first, or the payment counts twice.</div></div>`:'')+
+     (other>0.004||!bills.length?`<label class="field"><span class="lbl">${bills.length?'Other amount (bills entered here in Accounts)':'Amount'}</span><input id="sp_a" type="number" step="0.01" value="${bills.length?'':(amt||Math.max(0,other)||'')}"></label>`:'');
+    const tot=()=>{const t=r2([...d.querySelectorAll('[data-pb]')].filter(c=>c.checked).reduce((s,c)=>s+(+bills[+c.dataset.pb].total||0),0));const el=d.querySelector('#sp_t');if(el)el.textContent=fmt(t);return t};
+    d.querySelectorAll('[data-pb]').forEach(c=>c.onchange=tot);tot();d._bills=bills;d._tot=tot};
+  d.querySelector('#sp_p').onchange=pick;pick();
+  d.querySelector('#sp_go').onclick=async()=>{const dt=d.querySelector('#sp_d').value;if(!dateGuard(dt))return;if(dt>today()){toast('The payment date cannot be in the future.');return}
+    const k=d.querySelector('#sp_p').value,m=d.querySelector('#sp_m').value,ref=d.querySelector('#sp_r').value.trim();const sel=(d._bills||[]).filter((x,i)=>{const c=d.querySelector(`[data-pb="${i}"]`);return c&&c.checked});
+    const oa=d.querySelector('#sp_a')?r2(+d.querySelector('#sp_a').value||0):0;if(!sel.length&&oa<=0){toast('Tick a bill or enter an amount.');return}
+    const b=d.querySelector('#sp_go');b.disabled=true;
+    try{const ts=Date.now();for(const x of sel){await DB.doc('pur/'+x._doc).mergeSet({o:{[x.id]:{paid:true,method:m==='cashout'?'cash':m,drawer:m==='cash',payDate:dt,payTs:ts,payRef:ref,edits:{[uid('e')]:{ts,by:'Accounts · '+who(),from:'Unpaid',to:'Paid · '+POS_PM[m]+' · '+dstr(dt)+(ref?' · ref '+ref:'')}}}}})}
+      if(oa>0){const acc={bank:'1010',cheque:'1010',card:'1010',cash:'1000',cashout:'2300'}[m];await saveEntry({src:'supp',date:dt,ref,memo:'Paid '+partyName(k),lines:[{a:'2000',dr:oa,cr:0,p:k},{a:acc,dr:0,cr:oa}]})}
+      closeModal();toast(sel.length?`${sel.length} POS bill${sel.length>1?'s':''} marked paid`+(oa>0?' and '+aed(oa)+' paid':''):'Payment saved');if(sel.length)syncPos(dt,dt,true)}
+    catch(x){b.disabled=false;fail(x)}}})}
 
 /* ---------- opening balances ---------- */
 function obForm(){const dt=addDays(A.set.start,-1);const ex=manualEntries().find(e=>e.src==='ob');if(ex){journalForm(ex);return}
