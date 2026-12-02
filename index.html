@@ -189,6 +189,15 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--surface-2)}
 .kcard .tk{font-family:var(--f-display);font-weight:800;font-size:1.5rem;line-height:1}
 .kcard ul{margin:6px 0 0;padding-left:18px;font-size:.9rem}
 .kcard.late{border-color:var(--bad);box-shadow:inset 3px 0 0 var(--bad)}
+.kcard.fresh{animation:kfresh 1s ease-in-out 6;border-color:var(--karak);box-shadow:0 0 0 3px var(--karak-soft)}
+@keyframes kfresh{50%{background:var(--karak-soft)}}
+.ktools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-4px 0 10px}
+.ktools .chip.on{background:var(--cardamom);border-color:var(--cardamom);color:var(--bg)}
+.kmake{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:.9rem}
+.kmake b.num{font-size:1.05rem}
+body.kbig .rail{display:none}body.kbig .app{grid-template-columns:1fr}
+body.kbig .kcard .tk{font-size:2.3rem}body.kbig .kcard ul{font-size:1.15rem}body.kbig .kcard{padding:14px 16px}body.kbig .kcol h3{font-size:1.25rem}
+@media (prefers-reduced-motion:reduce){.kcard.fresh{animation:none}}
 
 /* Modal */
 .ov{position:fixed;inset:0;background:rgba(20,12,4,.5);display:grid;place-items:center;z-index:50;padding:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -882,10 +891,35 @@ RENDER.orders=function(){
      <p class="small muted" style="margin:-4px 0 10px">${dstr(hd)} · ${src.filter(o=>!o.void).length} bills · ${aed(src.filter(o=>!o.void).reduce((a,o)=>a+o.total,0))}. Tap a bill to see it, print it again or send it on WhatsApp.</p>
      ${list.length?`<div class="panel tbl-wrap" style="padding:4px 8px"><table class="bills"><thead><tr><th>Token</th><th>Time</th><th class="hb">Type</th><th>Items</th><th class="hb">Paid by</th><th class="r">Total</th></tr></thead><tbody>${list.map(o=>`<tr class="click" data-a="viewOrder" data-id="${o.id}" style="${o.void?'opacity:.5;text-decoration:line-through':''}"><td><b class="num">${esc(o.no)}</b></td><td class="num">${tstr(o.ts)}</td><td class="hb">${TYPES[o.type]}${o.table?' '+esc(o.table):''}</td><td class="small">${esc(o.lines.map(l=>l.q+'× '+l.n).join(', ')).slice(0,80)}</td><td class="hb">${Object.keys(o.pay).map(k=>PAYN[k].split(' ')[0]).join(' + ')}</td><td class="r">${fmt(o.total)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>${hd===today()?'No bills yet today':'No bills on '+dstr(hd)}</b>${hd===today()?'Paid orders show here as soon as they are rung up.':'Pick another day with the arrows or the date box.'}</div>`}`}
   const q=kitchenQueue();const cols=[['new','New'],['prep','Preparing'],['ready','Ready to hand over']];const nowT=Date.now();
-  return `<div class="topbar"><h1>Orders</h1>${tabs}</div><p class="muted small" style="margin:-6px 0 12px">Tap a card to move it along. Cards turn red after 8 minutes.</p>
+  return `<div class="topbar"><h1>Orders</h1>${tabs}</div><p class="muted small" style="margin:-6px 0 8px">Tap a card to move it along: New → Preparing → Ready → handed over. Cards turn red after ${KLATE} minutes.</p>
+   <div class="ktools"><button class="chip ${KDS.sound?'on':''}" data-a="kSet" data-v="sound">${KDS.sound?'🔔 Sound on':'🔕 Sound off'}</button><button class="chip ${KDS.voice?'on':''}" data-a="kSet" data-v="voice">${KDS.voice?'🗣 Calling out ready tokens':'🗣 Call out ready tokens'}</button><button class="chip" data-a="kTest">Test sound</button><button class="chip ${document.body.classList.contains('kbig')?'on':''}" data-a="kBig">${document.body.classList.contains('kbig')?'Exit kitchen screen':'⛶ Kitchen screen'}</button>${KDS.sound&&kAudioBlocked()?'<span class="pill p-warn">Tap anywhere once to allow sound</span>':''}</div>
+   ${(()=>{const t={};q.filter(x=>x.status!=='ready').forEach(x=>(x.lines||[]).forEach(l=>{const k=l.n+((l.m&&l.m.length)?' ('+l.m.join(', ')+')':'');t[k]=(t[k]||0)+(+l.q||0)}));const e=Object.entries(t).sort((a,b)=>b[1]-a[1]);return e.length?`<div class="kmake"><span class="lbl">To make</span>${e.map(([n,c])=>`<span><b class="num">${c}×</b> ${esc(n)}</span>`).join('<span class="muted">·</span>')}</div>`:''})()}
    <div class="kds">${cols.map(([k,l])=>{const cs=q.filter(x=>x.status===k);return `<div class="kcol"><h3><span>${l}</span><span class="num">${cs.length}</span></h3>${cs.map(x=>{const mins=Math.floor((nowT-x.ts)/60000);
-    return `<div class="kcard ${mins>=8&&k!=='ready'?'late':''}" data-a="kAdv" data-kind="${x.kind}" data-id="${x.id}"><div class="row" style="justify-content:space-between"><span class="tk">${esc(x.no)}</span><span class="small muted num">${mins} min</span></div><div class="small muted">${TYPES[x.type]||''}${x.car?' · '+esc(x.car):''}${x.unpaid?' · <b>unpaid</b>':''}${x.web?` · <b style="color:var(--karak)">Online</b> ${esc(x.wn||'')}`:''}</div>${x.addr?`<div class="small">Deliver to: ${esc(x.addr)}</div>`:''}<ul>${x.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.n)}${(l.m&&l.m.length)||l.note?` <i class="small" style="color:var(--cardamom)">${esc((l.m||[]).concat(l.note?[l.note]:[]).join(', '))}</i>`:''}</li>`).join('')}</ul></div>`}).join('')||'<div class="small muted" style="padding:8px">Nothing here.</div>'}</div>`}).join('')}</div>`;
+    return `<div class="kcard ${mins>=KLATE&&k!=='ready'?'late':''} ${k==='new'&&KFRESH[x.id]&&nowT-KFRESH[x.id]<20000?'fresh':''}" data-a="kAdv" data-kind="${x.kind}" data-id="${x.id}"><div class="row" style="justify-content:space-between"><span class="tk">${esc(x.no)}</span><span class="small muted num">${mins} min</span></div><div class="small muted">${TYPES[x.type]||''}${x.car?' · '+esc(x.car):''}${x.unpaid?' · <b>unpaid</b>':''}${x.web?` · <b style="color:var(--karak)">Online</b> ${esc(x.wn||'')}`:''}</div>${x.addr?`<div class="small">Deliver to: ${esc(x.addr)}</div>`:''}<ul>${x.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.n)}${(l.m&&l.m.length)||l.note?` <i class="small" style="color:var(--cardamom)">${esc((l.m||[]).concat(l.note?[l.note]:[]).join(', '))}</i>`:''}</li>`).join('')}</ul></div>`}).join('')||'<div class="small muted" style="padding:8px">Nothing here.</div>'}</div>`}).join('')}</div>`;
 };
+/* ---------- kitchen alerts (per device) ---------- */
+const KLATE=8;const KDS=Object.assign({sound:false,voice:false},lsGet('wk_kds',{}));const KFRESH={};let kSeen=null,kStat={},kLateSeen={},kLastRemind=0,kAud=null,kWake=null;
+function kCtx(){try{kAud=kAud||new (window.AudioContext||window.webkitAudioContext)();if(kAud.state==='suspended')kAud.resume();return kAud}catch(e){return null}}
+const kAudioBlocked=()=>!kAud||kAud.state!=='running';
+function kTone(seq,vol){const c=kCtx();if(!c)return;const t=c.currentTime+.02;seq.forEach(([f,at,dur])=>{[1,2.01].forEach((h,hi)=>{const o=c.createOscillator(),g=c.createGain();o.type=hi?'sine':'triangle';o.frequency.value=f*h;o.connect(g);g.connect(c.destination);
+  const v=(vol||.5)*(hi?.25:1);g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(v,t+at+.015);g.gain.exponentialRampToValueAtTime(.0001,t+at+dur);o.start(t+at);o.stop(t+at+dur+.05)})})}
+const KS={newOrder:()=>{kTone([[988,0,.5],[784,.32,.5],[988,.75,.5],[784,1.07,.7]],.6);try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}},
+  remind:()=>kTone([[1047,0,.35]],.35),late:()=>kTone([[440,0,.35],[392,.4,.5]],.5),ready:()=>kTone([[659,0,.25],[880,.18,.25],[1319,.36,.45]],.45)};
+function kSay(txt){try{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(txt);u.lang='en-GB';u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function kWatch(){if(!S.ready||S.duty==='delivery'||S.role==='accountant')return;const q=kitchenQueue();const now=Date.now();
+  if(kSeen===null){kSeen=new Set(q.map(x=>x.id));q.forEach(x=>kStat[x.id]=x.status);return}
+  const fresh=q.filter(x=>!kSeen.has(x.id)&&x.status==='new');q.forEach(x=>kSeen.add(x.id));
+  if(fresh.length){fresh.forEach(x=>KFRESH[x.id]=now);if(KDS.sound)KS.newOrder();kLastRemind=now;if(UI.view==='orders')schedulePaint()}
+  const readyNow=q.filter(x=>x.status==='ready'&&kStat[x.id]&&kStat[x.id]!=='ready');q.forEach(x=>kStat[x.id]=x.status);
+  if(readyNow.length){if(KDS.sound)KS.ready();if(KDS.voice)kSay(readyNow.map(x=>(x.table?'Table '+x.table:'Token '+x.no)+' is ready').join('. '))}
+  if(KDS.sound){const late=q.filter(x=>x.status!=='ready'&&now-x.ts>=KLATE*60000&&!kLateSeen[x.id]);if(late.length){late.forEach(x=>kLateSeen[x.id]=1);KS.late()}
+    else if(now-kLastRemind>60000&&q.some(x=>x.status==='new'&&now-x.ts>90000)){kLastRemind=now;KS.remind()}}}
+function schedulePaint(){if(!$('#modal').innerHTML&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))paint()}
+setInterval(kWatch,1500);
+setInterval(()=>{if(UI.view==='orders'&&(UI.kTab||'kitchen')==='kitchen')schedulePaint()},30000);
+document.addEventListener('pointerdown',()=>{if(KDS.sound&&kAudioBlocked()){kCtx();setTimeout(()=>{if(UI.view==='orders')schedulePaint()},300)}},{capture:true});
+async function kKeepAwake(on){try{if(on&&'wakeLock' in navigator){kWake=await navigator.wakeLock.request('screen')}else if(kWake){kWake.release();kWake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.body.classList.contains('kbig'))kKeepAwake(true)});
 async function kAdvance(kind,id){const nx={new:'prep',prep:'ready',ready:'done'};
   if(kind==='o'){const o=S.orders[id];if(!o)return;const s=nx[o.status||'new'];try{await upsert('orders/'+o._doc,{},{o:{[id]:{status:s,['t_'+s]:Date.now()}}})}catch(e){fail(e)}}
   else{const t=S.tickets[id];if(!t)return;const s=nx[t.status||'new'];try{await queued('tickets/'+id,()=>DB.doc('tickets/'+id).update(t.web&&s==='ready'&&!t.outTs?{status:s,outTs:Date.now()}:{status:s}));
@@ -1766,7 +1800,10 @@ const A={
     d.querySelectorAll('.keys [data-v]').forEach(b=>b.onclick=()=>{d.querySelector('#dv').value=b.dataset.v});
     d.querySelector('#dx').onclick=()=>{cart.disc=null;saveCart();closeModal();repaintCart()};
     d.querySelector('#dg').onclick=()=>{const v=+d.querySelector('#dv').value||0;const sub=calc(Object.assign({},cart,{disc:null})).sub;const pct=type==='pct'?v:(sub?v/sub*100:0);if(pct>20&&!isManagerUnlocked()){toast('Discounts over 20% need the manager PIN.');return}cart.disc=v?{type,v}:null;saveCart();closeModal();repaintCart()}})},
-  kTab:d=>{UI.kTab=d.v;paint()},hDay:d=>{const n=+d.v;UI.hDate=n?addDays(UI.hDate||today(),n):today();if(UI.hDate>today())UI.hDate=today();paint()},kAdv:d=>kAdvance(d.kind,d.id),viewOrder:d=>viewOrder(d.id),
+  kTab:d=>{UI.kTab=d.v;paint()},hDay:d=>{const n=+d.v;UI.hDate=n?addDays(UI.hDate||today(),n):today();if(UI.hDate>today())UI.hDate=today();paint()},kSet:d=>{KDS[d.v]=!KDS[d.v];lsSet('wk_kds',KDS);if(KDS[d.v]){kCtx();if(d.v==='sound')KS.ready();if(d.v==='voice')kSay('Calling out ready tokens')}paint()},
+  kTest:()=>{kCtx();KS.newOrder();setTimeout(()=>{if(KDS.voice)kSay('Token 12 is ready')},1600);setTimeout(paint,300)},
+  kBig:()=>{const on=!document.body.classList.contains('kbig');document.body.classList.toggle('kbig',on);kKeepAwake(on);if(on){try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}catch(e){}}else{try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}paint()},
+  kAdv:d=>kAdvance(d.kind,d.id),viewOrder:d=>viewOrder(d.id),
   newCust:()=>custForm(null),custView:d=>custView(d.id),
   newInv:()=>invForm(null),editInv:d=>invForm(d.id),stockCard:d=>stockCard(d.id),
   recv:d=>{const v=S.inv.items[d.id];purForm({lines:[{i:d.id}],sup:v&&v.sup})},count:d=>countForm(d.id),waste:d=>wasteForm(d.id||''),expWaste:d=>wasteForm(d.id,d.q,'Expired'),fullCount:()=>wholeCount(null),
