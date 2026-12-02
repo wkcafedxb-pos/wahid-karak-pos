@@ -765,8 +765,13 @@ function receiptText(o){
   L.push(lr(TYPES[o.type]+(o.table?' '+o.table:''),'By '+staffName(o.by)));
   if(o.car)L.push('Car: '+o.car);if(o.address)L.push(...wrapW('Deliver to: '+o.address,W).split('\n'));if(o.rider)L.push('Delivery by: '+o.rider);if(o.cust&&S.cust[o.cust])L.push('Customer: '+S.cust[o.cust].name);
   L.push('-'.repeat(W));
-  for(const l of o.lines){L.push(lr(`${l.q} x ${l.n}`.slice(0,W-10),fmt(l.p*l.q)));if(l.m&&l.m.length||l.note)L.push('   '+(l.m||[]).concat(l.note?[l.note]:[]).join(', '))}
-  L.push('-'.repeat(W));
+  // columns: item | qty | rate | amount (long names get their own line)
+  const NW=W-20;const col=(q,r,a)=>String(q).padStart(3)+' '+String(r).padStart(6)+' '+String(a).padStart(8);
+  L.push('ITEM'.padEnd(NW)+' '+col('QTY','RATE','AMT'));L.push('-'.repeat(W));let nq=0;
+  for(const l of o.lines){nq+=+l.q||0;const name=l.n+(l.free?' (free)':'');const nums=col(l.q,fmt(l.p),fmt(l.p*l.q));
+    if(name.length<=NW)L.push(name.padEnd(NW)+' '+nums);else{wrapW(name,W).split('\n').forEach(x=>L.push(x));L.push(' '.repeat(NW)+' '+nums)}
+    if(l.m&&l.m.length||l.note)wrapW('  - '+(l.m||[]).concat(l.note?[l.note]:[]).join(', '),W).split('\n').forEach(x=>L.push(x))}
+  L.push('-'.repeat(W));L.push(`Items: ${o.lines.length}   Qty: ${nq}`);
   L.push(lr('Subtotal',fmt(o.sub)));if(o.disc)L.push(lr('Discount','-'+fmt(o.disc)));
   if(o.vat){L.push(lr('Amount excl. VAT',fmt(o.net)));L.push(lr(`VAT ${st.vat}%`,fmt(o.vat)))}
   L.push(lr('TOTAL AED',fmt(o.total)));L.push('');
