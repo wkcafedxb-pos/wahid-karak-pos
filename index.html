@@ -1668,7 +1668,7 @@ RENDER.setup=function(){const s=S.settings;
    <div class="row"><button class="btn" data-a="backup">Save backup file</button><label class="btn">Restore from file<input type="file" id="restoreF" accept=".json,application/json" hidden></label></div>
    <p class="small muted" style="margin:0">Storage: ${S.mode==='local'?'this browser only (demo mode)':'Firebase, shared and synced across your devices'}.</p></div>
   ${S.role==='owner'||S.mode==='local'?`<div class="panel stack" style="border-color:var(--bad)"><h2>Start for real</h2><p class="small muted" style="margin:0">Finished testing? Clear the test bills, expenses, purchases, day closes, khata history and the test books in Accounts. The menu, recipes, materials, suppliers, staff, team and settings stay.</p>
-   <div class="row"><button class="btn danger" data-a="wipeOpen">Clear test data…</button></div></div>`:''}</div>`};
+   <div class="row"><button class="btn danger" data-a="wipeOpen">Clear test data…</button><button class="btn danger" data-a="wipeMenuOpen">Clear menu and materials…</button></div></div>`:''}</div>`};
 /* ---------- clear test data before going live (owner only) ---------- */
 async function wipeData(opt,log){const n={};
   const delCol=async(col,keep)=>{const q=await DB.collection(col).get();const ids=q.docs.map(d=>d.id).filter(id=>!keep||!keep(id));n[col]=ids.length;
@@ -1679,6 +1679,24 @@ async function wipeData(opt,log){const n={};
   else{const q=await DB.collection('cust').get();for(const d of q.docs){await DB.doc('cust/'+d.id).update({tx:{}})}log(`customers kept, history cleared: ${q.docs.length}`)}
   if(opt.stock){const items={};invItems().forEach(v=>items[v.id]={qty:0,asOf:Date.now()});await upsert('cfg/inv',{items:{}},{items,soldOut:{}});log('stock set to zero')}
   try{localStorage.removeItem('wk_cart')}catch(e){}return n}
+function wipeMenuOpen(){const nm=menuItems().length,ni=invItems().length,ns=Object.values(S.sup.items||{}).filter(x=>!x.del).length;
+  openModal(`<div class="dlg-h"><h2>Clear menu and materials</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
+  <p style="margin:0">Start the menu and stock lists from empty. Sales history, customers, staff and settings are not touched: old bills keep their item names.</p>
+  <label class="row"><input type="checkbox" id="wmM" checked> <span>Menu: all <b>${nm}</b> items and their categories</span></label>
+  <label class="row"><input type="checkbox" id="wmI" checked> <span>Raw materials: all <b>${ni}</b> materials, their stock and the recipes that use them</span></label>
+  <label class="row"><input type="checkbox" id="wmS"> <span>Suppliers: all <b>${ns}</b> suppliers (only if you are re-entering them too)</span></label>
+  <p class="small muted" style="margin:0">A backup file is downloaded first, so you can restore it under Settings → Restore if needed. The online order page updates within a few seconds.</p>
+  <label class="field"><span class="lbl">Type DELETE to confirm</span><input id="wmT" autocomplete="off"></label></div>
+  <div class="dlg-f"><button class="btn danger" id="wmGo">Clear</button></div>`,d=>{d.querySelector('#wmGo').onclick=async()=>{
+   if(d.querySelector('#wmT').value.trim().toUpperCase()!=='DELETE'){toast('Type DELETE to confirm.');return}
+   const m=d.querySelector('#wmM').checked,i=d.querySelector('#wmI').checked,su=d.querySelector('#wmS').checked;if(!m&&!i&&!su){toast('Tick what to clear.');return}
+   const b=d.querySelector('#wmGo');b.disabled=true;b.textContent='Clearing…';
+   try{A.backup();await new Promise(r=>setTimeout(r,600));
+     if(m)await setDoc('cfg/menu',{cats:[],items:{}});
+     else if(i){const items=clone(S.menu.items);for(const k in items)delete items[k].recipe;await setDoc('cfg/menu',{cats:S.menu.cats||[],items})}
+     if(i)await setDoc('cfg/inv',{items:{},soldOut:{}});
+     if(su)await setDoc('cfg/sup',{items:{}});
+     closeModal();toast('Cleared. Add your menu and materials again.');UI.cat='all';go(m?'menu':'stock')}catch(e){fail(e);b.disabled=false;b.textContent='Clear'}}})}
 function wipeOpen(){openModal(`<div class="dlg-h"><h2>Clear test data</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
   <p style="margin:0">This permanently deletes, on every device:</p>
   <ul class="small" style="margin:0;padding-left:18px"><li>all bills, open orders, online orders and token numbers</li><li>expenses, supplier purchases and payments, purchase orders, wastage and stock counts</li><li>day closes, delivery cash handovers and shortages</li></ul>
@@ -1709,6 +1727,7 @@ function teamPanel(){if(!S.role)return '';const canEdit=S.role==='owner';const m
 /* ---------- actions ---------- */
 const A={
   wipeOpen:()=>wipeOpen(),
+  wipeMenuOpen:()=>wipeMenuOpen(),
   goAcc:()=>{location.href='accounts.html'},
   codSend:()=>{const ot=cart.ticket&&S.tickets[cart.ticket];if(ot&&ot.cod&&ot.rider){toast('This order is already out with '+ot.rider+'.');return}const da=$('#dAddr'),dp=$('#dPhone');if(da)cart.addr=da.value.trim();if(dp)cart.phone=dp.value.trim();
     if(!cart.rider){toast('Tap who will deliver first.');return}if(!cart.addr&&!cart.phone){toast('Add the address or phone so the delivery person can find the customer.');return}
