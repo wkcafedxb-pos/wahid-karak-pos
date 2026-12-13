@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wahid Karak Accounts</title>
 <meta name="description" content="Books of account for Wahid Karak Cafe LLC: ledger, VAT, Corporate Tax and financial statements linked to the POS.">
-<meta name="theme-color" content="#211431">
+<meta name="theme-color" content="#3A1E5C">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="accounts.webmanifest">
 <link rel="icon" href="acc-icon-192.png">
@@ -13,149 +13,187 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WK Accounts">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>
+/* Layout and components follow the CityCube Warehousing Accounts app; colours stay Wahid Karak plum and gold */
 :root{
-  --bg:#F6F3F8;--surface:#FFFFFF;--surface-2:#EFEAF3;--line:#DDD4E5;--fg:#1F1529;--muted:#6B5F78;
-  --plum:#3A1E5C;--plum-2:#4E2A78;--on-plum:#FFFFFF;--gold:#A87B2C;--gold-soft:#F4EAD4;--goldtxt:#7A5716;
-  --ok:#16794A;--ok-soft:#DFF3E8;--warn:#9A5B00;--warn-soft:#FBEFD9;--bad:#B4232A;--bad-soft:#FBE3E4;
-  --rail:#211431;--rail-fg:#E9DFF3;--shadow:0 1px 2px rgba(33,20,49,.06),0 6px 18px rgba(33,20,49,.06);
-  color-scheme:light;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#130C1B;--surface:#1D1428;--surface-2:#271B35;--line:#3A2B4B;--fg:#F1EAF7;--muted:#A797B8;
-  --plum:#B994E6;--plum-2:#C9AAF0;--on-plum:#1B1027;--gold:#D9B26A;--gold-soft:#3A2E17;--goldtxt:#E8C98A;
-  --ok:#5BD08F;--ok-soft:#14301F;--warn:#F0B451;--warn-soft:#3A2A10;--bad:#FF7A80;--bad-soft:#3D1518;
-  --rail:#0D0813;--rail-fg:#E9DFF3;--shadow:none;color-scheme:dark}}
+  --plum:#3A1E5C;--plum-2:#55307F;--plum-3:#26123F;--on-plum:#fff;
+  --gold:#B8892F;--gold-2:#F6EEDC;--gold-3:#94701F;--gold-soft:#F6EEDC;--goldtxt:#7A5716;
+  --fg:#1B1326;--ink-2:#4E4560;--muted:#7A7088;--line:#E6E1EC;--surface-2:#F2EFF6;
+  --bg:#F5F4F8;--surface:#fff;--th:#FBFAFD;
+  --ok:#167a4a;--ok-soft:#e5f5ec;--warn:#a26100;--warn-soft:#fdf3e1;--bad:#b42318;--bad-soft:#fdecea;--info-soft:#F0EAF7;
+  --r:12px;--shadow:0 1px 2px rgba(38,18,63,.05),0 4px 16px rgba(38,18,63,.05);color-scheme:light}
 :root[data-theme="dark"]{
-  --bg:#130C1B;--surface:#1D1428;--surface-2:#271B35;--line:#3A2B4B;--fg:#F1EAF7;--muted:#A797B8;
-  --plum:#B994E6;--plum-2:#C9AAF0;--on-plum:#1B1027;--gold:#D9B26A;--gold-soft:#3A2E17;--goldtxt:#E8C98A;
-  --ok:#5BD08F;--ok-soft:#14301F;--warn:#F0B451;--warn-soft:#3A2A10;--bad:#FF7A80;--bad-soft:#3D1518;
-  --rail:#0D0813;--rail-fg:#E9DFF3;--shadow:none;color-scheme:dark}
+  --plum:#B994E6;--plum-2:#C9AAF0;--plum-3:#9C78CC;--on-plum:#1B1027;--gold:#D9B26A;--gold-2:#3A2E17;--gold-3:#E8C98A;--gold-soft:#3A2E17;--goldtxt:#E8C98A;
+  --fg:#F1EAF7;--ink-2:#CFC3DD;--muted:#A797B8;--line:#3A2B4B;--surface-2:#271B35;--bg:#130C1B;--surface:#1D1428;--th:#221830;
+  --ok:#5BD08F;--ok-soft:#14301F;--warn:#F0B451;--warn-soft:#3A2A10;--bad:#FF7A80;--bad-soft:#3D1518;--info-soft:#2A1E3A;--shadow:none;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--fg);font:15px/1.45 Figtree,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
-h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;letter-spacing:.01em}
-h1{font-size:1.65rem}h2{font-size:1.2rem}h3{font-size:1rem;font-family:Figtree,sans-serif;font-weight:700}
-.num,.r,td.n{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
-.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
-.app.solo{grid-template-columns:1fr}.app.solo #rail{display:none}
-#rail{background:var(--rail);color:var(--rail-fg);display:flex;flex-direction:column;gap:2px;padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto}
-.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:8px}
-.brand img{width:46px;height:46px;border-radius:10px;display:block}
-.brand b{font-family:Marcellus,serif;font-weight:400;font-size:1.05rem;line-height:1.1;color:#E6C887}
-.brand span{display:block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#B9A6CF}
-.nav{display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;font:inherit;font-size:.92rem;text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer;width:100%}
-.nav svg{width:19px;height:19px;flex:none;opacity:.85}
-.nav:hover{background:rgba(255,255,255,.06)}
-.nav.on{background:#E6C887;color:#211431;font-weight:700}.nav.on svg{opacity:1}
-.nav .cnt{margin-left:auto;background:#C9545B;color:#fff;border-radius:999px;font-size:.7rem;padding:1px 7px;font-weight:700}
-.navsep{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#8E7AA6;padding:12px 10px 4px}
+body{background:var(--bg);color:var(--fg);font:13.5px/1.45 Manrope,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:inherit;margin:0;letter-spacing:-.01em}
+h1{font-size:18px;font-weight:800;color:var(--plum)}
+h2{font-size:14px;font-weight:800;color:var(--plum)}
+h3{font-size:13px;font-weight:800;color:var(--plum)}
+.num,.r,td.n{font-variant-numeric:tabular-nums}
+td.num{white-space:nowrap}
+/* frame */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.app.solo{grid-template-columns:1fr}.app.solo #rail,.app.solo #top{display:none}
+#rail{background:var(--surface);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;padding:0 10px 14px}
+.brand{display:flex;align-items:center;gap:12px;padding:18px 8px 12px;margin:0 -10px 4px;padding-left:18px;border-bottom:1px solid var(--surface-2)}
+.brand img{width:44px;height:44px;border-radius:10px;display:block}
+.brand b{display:block;font-size:13px;color:var(--plum);line-height:1.2;font-weight:800}
+.brand span{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.navsep{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:14px 10px 5px;font-weight:700}
+.nav{display:flex;align-items:center;gap:10px;background:none;border:0;padding:7px 10px;border-radius:9px;color:var(--ink-2);font-weight:600;font-size:13px;text-align:left;cursor:pointer;width:100%}
+.nav svg{width:17px;height:17px;flex:none}
+.nav:hover{background:var(--surface-2);color:var(--fg)}
+.nav.on{background:var(--plum);color:var(--on-plum)}
+.nav .cnt{margin-left:auto;background:var(--gold);color:#fff;font-size:10.5px;border-radius:10px;padding:0 6px;font-weight:800}
+.nav.on .cnt{background:#fff;color:var(--plum)}
 .spacer{flex:1}
-#view{padding:22px 26px 60px;max-width:1280px;width:100%;min-width:0}
-.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
-.topbar h1{margin-right:auto}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);min-width:0}
-.panel>h2{margin-bottom:10px}
+.who{font-size:12px;color:var(--muted);padding:10px 10px 4px;border-top:1px solid var(--surface-2);margin-top:10px}
+.who b{display:block;color:var(--ink-2)}
+.main{min-width:0;display:flex;flex-direction:column}
+#top{height:62px;display:flex;align-items:center;gap:14px;padding:0 26px;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+#top .sp{flex:1}
+#top .menu-btn{display:none}
+#sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+#sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+#sync.ok i{background:#22a06b}#sync.local i{background:#e2a03f}#sync.busy i{background:var(--gold);animation:pl 1s infinite}#sync.err i{background:var(--bad)}
+@keyframes pl{50%{opacity:.3}}
+#view{padding:22px 26px 60px;max-width:1500px;width:100%;min-width:0}
+.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.topbar h1{display:none}
+/* cards */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+.panel>h2:first-child,.panel>.row:first-child>h2{margin-bottom:10px}
+.panel>h2:first-child{margin:-14px -16px 12px;padding:14px 16px;border-bottom:1px solid var(--surface-2)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
-.stack{display:flex;flex-direction:column;gap:12px}
+.stack{display:flex;flex-direction:column;gap:10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
-.kpi .lbl{font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.kpi .v{font-family:"JetBrains Mono",monospace;font-size:1.25rem;font-weight:600;margin-top:2px}
-.kpi .d{font-size:.8rem;color:var(--muted)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-weight:600;font-size:.9rem;border-radius:10px;padding:8px 14px;cursor:pointer;min-height:38px;text-decoration:none;white-space:nowrap}
-.btn:hover{border-color:var(--plum-2)}
-.btn.pri{background:var(--plum);border-color:var(--plum);color:var(--on-plum)}
-.btn.gold{background:var(--gold);border-color:var(--gold);color:#1B1027}
-.btn.ghost{background:none;border-color:transparent}
-.btn.danger{color:var(--bad)}
-.btn.sm{min-height:30px;padding:4px 10px;font-size:.82rem;border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi:after{content:"";position:absolute;right:-18px;top:-18px;width:70px;height:70px;border-radius:50%;background:var(--gold-2);pointer-events:none}
+.kpi .lbl{font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;position:relative;z-index:1;padding-right:30px}
+.kpi .v{font-size:23px;font-weight:800;margin-top:6px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .v:before{content:"AED ";font-size:12px;color:var(--muted);font-weight:700}
+.kpi .v.nc:before{content:none}
+.kpi .d{font-size:12px;color:var(--muted);margin-top:3px}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 13px;font-weight:700;font-size:13px;cursor:pointer;color:var(--fg);white-space:nowrap;text-decoration:none;min-height:34px}
+.btn:hover{border-color:color-mix(in srgb,var(--plum) 30%,var(--line));background:var(--th)}
+.btn.pri{background:var(--plum);border-color:var(--plum);color:var(--on-plum)}.btn.pri:hover{background:var(--plum-2)}
+.btn.gold,.btn.acc{background:var(--gold);border-color:var(--gold);color:#fff}.btn.gold:hover,.btn.acc:hover{background:var(--gold-3)}
+.btn.ghost{border-color:transparent;background:transparent}.btn.ghost:hover{background:var(--surface-2)}
+.btn.danger{color:var(--bad)}.btn.danger:hover{background:var(--bad-soft);border-color:#f3c2bd}
+.btn.sm{padding:4px 9px;font-size:12px;border-radius:7px;min-height:28px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.seg{display:inline-flex;background:var(--surface-2);border-radius:10px;padding:3px;gap:2px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.btn svg{width:15px;height:15px}
+/* tabs (segmented controls look like CityCube tabs) */
+.seg{display:inline-flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;max-width:100%;scrollbar-width:none}
 .row>.seg,.row>.row{min-width:0;max-width:100%}
-.seg button{border:0;background:none;font:inherit;font-size:.86rem;font-weight:600;color:var(--muted);padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
-.seg button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg button{border:0;background:none;padding:8px 12px;font-weight:700;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap;font-size:13px}
+.seg button.on{color:var(--plum);border-color:var(--gold)}
+.seg button:hover{color:var(--fg)}
+/* forms */
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
-.lbl{font-size:.74rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600}
-input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:38px;width:100%;min-width:0}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--plum-2);outline-offset:0;border-color:transparent}
-input[type=checkbox]{width:auto;min-height:0}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.lbl{font-size:11.5px;font-weight:700;color:var(--ink-2)}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);font-weight:500;font-size:13px;width:100%;min-width:0;min-height:34px}
+input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--gold) 35%,transparent);border-color:var(--gold)}
+input[type=checkbox]{width:auto;min-height:0;accent-color:var(--plum)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.sect{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-3);margin:8px 0 0}
+/* tables */
 .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-table{width:100%;border-collapse:collapse;font-size:.9rem}
-th{text-align:left;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);background:var(--th);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--surface-2);vertical-align:top}
 th.r,td.r{text-align:right;white-space:nowrap}
-tr.click{cursor:pointer}tr.click:hover td{background:var(--surface-2)}
-tr.sub td{font-weight:700;border-top:1px solid var(--fg)}
-tr.tot td{font-weight:800;border-top:2px solid var(--fg);border-bottom:3px double var(--fg)}
-tr.hd td{font-weight:700;color:var(--plum);padding-top:14px;border-bottom:0;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--th)}
+tr.sub td{font-weight:700;background:var(--th)}
+tr.tot td{font-weight:800;border-top:2px solid var(--line);background:var(--th)}
+tr.hd td{font-weight:800;color:var(--plum);background:var(--gold-2);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 tr.void td{color:var(--muted);text-decoration:line-through}
-td.ind{padding-left:22px}
-.pill{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
-.p-ok{background:var(--ok-soft);color:var(--ok)}.p-warn{background:var(--warn-soft);color:var(--warn)}.p-bad{background:var(--bad-soft);color:var(--bad)}.p-mute{background:var(--surface-2);color:var(--muted)}.p-gold{background:var(--gold-soft);color:var(--goldtxt)}
-.small{font-size:.84rem}.muted{color:var(--muted)}.bad{color:var(--bad)}.ok{color:var(--ok)}
-.empty{text-align:center;color:var(--muted);padding:26px 10px}.empty b{display:block;color:var(--fg);margin-bottom:4px}
-.alert{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--surface);border-radius:10px;padding:10px 12px;font-size:.9rem}
-.alert.bad{border-left-color:var(--bad)}.alert.ok{border-left-color:var(--ok)}.alert.info{border-left-color:var(--plum-2)}
+td.ind{padding-left:26px}
+.panel>.tbl-wrap:first-child,.panel>table:first-child{margin:-14px -16px 0}
+/* pills and alerts */
+.pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:20px;background:var(--surface-2);color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.p-ok{background:var(--ok-soft);color:var(--ok)}.p-warn{background:var(--warn-soft);color:var(--warn)}.p-bad{background:var(--bad-soft);color:var(--bad)}.p-mute{background:var(--surface-2);color:var(--muted)}.p-gold{background:var(--gold-2);color:var(--goldtxt)}.p-info{background:var(--info-soft);color:var(--plum-2)}
+.small{font-size:12px}.muted{color:var(--muted)}.bad{color:var(--bad)}.ok{color:var(--ok)}
+.empty{padding:36px;text-align:center;color:var(--muted)}.empty b{display:block;color:var(--ink-2);font-size:15px;margin-bottom:4px}
+.alert{display:flex;gap:10px;padding:10px 12px;border-radius:10px;background:var(--info-soft);font-size:12.5px;align-items:center}
+.alert:before{content:"i";font-weight:900;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;flex:none;background:var(--plum-2);color:#fff}
+.alert.warn{background:var(--warn-soft)}.alert.warn:before{content:"!";background:var(--warn)}
+.alert.bad{background:var(--bad-soft)}.alert.bad:before{content:"!";background:var(--bad)}
+.alert.ok{background:var(--ok-soft)}.alert.ok:before{content:"✓";background:var(--ok)}
 .alert .grow{flex:1;min-width:0}
 .tl{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
-.tl span:last-child{font-family:"JetBrains Mono",monospace}
-.tl.total{font-weight:800;border-top:1px solid var(--line);padding-top:8px;font-size:1.05rem}
+.tl span:last-child{font-variant-numeric:tabular-nums}
+.tl.total{font-weight:800;border-top:2px solid var(--plum);padding-top:8px;font-size:15px;color:var(--plum)}
+/* drawer (CityCube style) and centred confirm */
 #modal:empty{display:none}
-#modal{position:fixed;inset:0;background:rgba(19,10,28,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:50;overflow-y:auto}
-.dlg{background:var(--surface);border-radius:16px;width:min(760px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);margin-bottom:6vh}
-.dlg.wide{width:min(1040px,100%)}
-.dlg-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
-.dlg-b{padding:16px;display:flex;flex-direction:column;gap:12px}
-.dlg-f{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:80;max-width:calc(100% - 32px)}
-.jl td{padding:4px}.jl input,.jl select{min-height:34px;padding:5px 8px}
+#modal{position:fixed;inset:0;background:rgba(38,18,63,.38);display:flex;justify-content:flex-end;z-index:50}
+.dlg{background:var(--surface);width:min(760px,100%);height:100%;display:flex;flex-direction:column;box-shadow:-10px 0 40px rgba(38,18,63,.2);animation:sl .18s ease-out}
+.dlg.wide{width:min(980px,100%)}
+@keyframes sl{from{transform:translateX(30px);opacity:.5}}
+.dlg-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid var(--line)}
+.dlg-h h2{font-size:17px}
+.dlg-b{flex:1;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.dlg-f{display:flex;gap:10px;padding:13px 22px;border-top:1px solid var(--line);background:var(--th);justify-content:flex-end;flex-wrap:wrap}
+#modal.cfm{align-items:center;justify-content:center}
+#modal.cfm .dlg{height:auto;width:min(460px,92vw);border-radius:14px;box-shadow:0 20px 60px rgba(38,18,63,.3);animation:none}
+#modal.cfm .dlg-f{border-radius:0 0 14px 14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:10px;font-weight:600;z-index:80;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:13px}
+.jl td{padding:3px}.jl input,.jl select{min-height:32px;padding:5px 7px;font-size:12.5px}
 .chart{width:100%;height:auto;display:block}
-.bal{font-family:"JetBrains Mono",monospace}
+.bal{font-variant-numeric:tabular-nums}
 .neg{color:var(--bad)}
-.deadline{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.deadline{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--surface-2)}
 .deadline:last-child{border-bottom:0}
 .statusdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.meter{height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden}.meter i{display:block;height:6px;background:var(--gold);border-radius:3px}
 #printArea{display:none}
-.mob{display:none}
-@media (max-width:900px){
+#scrim{display:none}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){
   .app{grid-template-columns:1fr}
-  #rail{position:fixed;bottom:0;left:0;right:0;top:auto;height:auto;flex-direction:row;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:40;overflow-x:auto;gap:2px}
-  #rail .brand,#rail .navsep,#rail .spacer,#rail .x{display:none}
-  .nav{flex-direction:column;gap:2px;font-size:.66rem;padding:6px 8px;min-width:62px;align-items:center;text-align:center}
-  .nav .cnt{position:absolute;margin:0 0 0 22px;font-size:.6rem}
-  .mob{display:inline-flex}
+  #rail{position:fixed;left:0;top:0;z-index:45;width:260px;transform:translateX(-100%);transition:transform .2s}
+  .app.navopen #rail{transform:none;box-shadow:0 0 40px rgba(0,0,0,.25)}
+  .app.navopen #scrim{display:block;position:fixed;inset:0;z-index:44;background:rgba(38,18,63,.3)}
+  #top{padding:0 12px;gap:10px}#top .menu-btn{display:inline-flex}
+  #top h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sync span{display:none}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)!important}
   .topbar .btn{flex:1 1 auto}
   #txQ,#auditQ{width:100%!important}
-  .panel{padding:12px}
-  #view{padding:14px 16px 96px}
-  h1{font-size:1.35rem}
-  .kpis{grid-template-columns:1fr 1fr}
-  .kpi .v{font-size:1.05rem}
+  .panel{padding:12px}.panel>h2:first-child{margin:-12px -12px 10px;padding:12px}
+  .panel>.tbl-wrap:first-child,.panel>table:first-child{margin:-12px -12px 0}
+  #view{padding:14px 14px 60px}
+  .kpi .v{font-size:18px}
+  .dlg-b{padding:14px}
 }
+@media (max-width:480px){.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:12px}}
 @media print{
   body>*:not(#printArea){display:none!important}
   body{background:#fff!important;color:#000}
-  #printArea{display:block;font-family:Figtree,Arial,sans-serif;font-size:10pt;line-height:1.35;color:#000}
-  #printArea .ph{display:flex;align-items:center;gap:12pt;border-bottom:1.5pt solid #000;padding-bottom:8pt;margin-bottom:10pt}
+  #printArea{display:block;font-family:Manrope,Arial,sans-serif;font-size:10pt;line-height:1.35;color:#000}
+  #printArea .ph{display:flex;align-items:center;gap:12pt;border-bottom:1.5pt solid #3A1E5C;padding-bottom:8pt;margin-bottom:10pt}
   #printArea .ph img{width:auto;height:46pt}
-  #printArea .ph .co{font-family:Marcellus,Georgia,serif;font-size:15pt}
+  #printArea .ph .co{font-size:14pt;font-weight:800;color:#3A1E5C}
   #printArea .ph .tt{margin-left:auto;text-align:right}
-  #printArea .ph .tt b{display:block;font-size:12pt;text-transform:uppercase;letter-spacing:.04em}
+  #printArea .ph .tt b{display:block;font-size:12pt;text-transform:uppercase;letter-spacing:.04em;color:#3A1E5C}
   #printArea table{width:100%;border-collapse:collapse;font-size:9.5pt}
   #printArea thead{display:table-header-group}
   #printArea tr{break-inside:avoid}
-  #printArea th{text-align:left;font-size:7.5pt;text-transform:uppercase;letter-spacing:.05em;border-bottom:1pt solid #000;padding:3pt 4pt;color:#000}
-  #printArea td{padding:3pt 4pt;border-bottom:.4pt solid #bbb;color:#000}
-  #printArea .r{text-align:right;font-family:"JetBrains Mono",monospace;white-space:nowrap}
+  #printArea th{text-align:left;font-size:7.5pt;text-transform:uppercase;letter-spacing:.05em;background:#3A1E5C;color:#fff;padding:4pt;border:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea td{padding:3pt 4pt;border-bottom:.4pt solid #ccc;color:#000}
+  #printArea .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   #printArea tr.sub td{font-weight:700;border-top:.8pt solid #000}
   #printArea tr.tot td{font-weight:800;border-top:1pt solid #000;border-bottom:2.2pt double #000}
-  #printArea tr.hd td{font-weight:700;border-bottom:0;padding-top:8pt;text-transform:uppercase;font-size:8pt;letter-spacing:.05em}
+  #printArea tr.hd td{font-weight:700;border-bottom:0;padding-top:8pt;text-transform:uppercase;font-size:8pt;letter-spacing:.05em;color:#3A1E5C}
   #printArea td.ind{padding-left:14pt}
   #printArea .pf{margin-top:14pt;font-size:8pt;color:#444;display:flex;justify-content:space-between;gap:20pt}
   #printArea .sig{margin-top:30pt;display:flex;gap:40pt}#printArea .sig div{flex:1;border-top:.6pt solid #000;padding-top:3pt;font-size:8.5pt}
@@ -164,7 +202,7 @@ td.ind{padding-left:22px}
 <style id="pageStyle">@page{size:A4;margin:14mm 12mm}</style>
 </head>
 <body>
-<div class="app"><nav id="rail" aria-label="Sections"></nav><main id="view"></main></div>
+<div class="app"><nav id="rail" aria-label="Sections"></nav><div id="scrim" data-a="navClose"></div><div class="main"><header id="top"></header><main id="view"></main></div></div>
 <div id="modal"></div>
 <div id="toast" hidden role="status" aria-live="polite"></div>
 <div id="printArea"></div>
@@ -205,12 +243,12 @@ function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3600)}
 function csv(rows){return rows.map(r=>r.map(v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n')}
 function saveFile(name,data){try{const blob=new Blob([data],{type:/\.csv$/.test(name)?'text/csv':/\.json$/.test(name)?'application/json':'text/plain'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},1500);toast('Saved '+name)}catch(e){toast('Could not save the file.')}}
-function openModal(html,bind,wide){const m=$('#modal');m.innerHTML=`<div class="dlg ${wide?'wide':''}" role="dialog" aria-modal="true">${html}</div>`;
+function openModal(html,bind,wide){const m=$('#modal');m.className=wide==='cfm'?'cfm':'';m.innerHTML=`<div class="dlg ${wide===true?'wide':''}" role="dialog" aria-modal="true">${html}</div>`;
   m.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);m.onclick=e=>{if(e.target===m)closeModal()};if(bind)bind(m.querySelector('.dlg'));
   const f=m.querySelector('input:not([type=checkbox]),select');if(f&&matchMedia('(pointer:fine)').matches)setTimeout(()=>f.focus(),30)}
 function closeModal(){$('#modal').innerHTML='';if(A.ready)schedule()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)closeModal()});
-function confirmBox(title,msg,ok,fn,danger){openModal(`<div class="dlg-h"><h2>${esc(title)}</h2></div><div class="dlg-b"><p style="margin:0">${msg}</p></div><div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn ${danger?'danger':'pri'}" id="okb">${esc(ok)}</button></div>`,d=>{d.querySelector('#okb').onclick=async()=>{d.querySelector('#okb').disabled=true;try{await fn();closeModal()}catch(e){fail(e);d.querySelector('#okb').disabled=false}}})}
+function confirmBox(title,msg,ok,fn,danger){openModal(`<div class="dlg-h"><h2>${esc(title)}</h2></div><div class="dlg-b"><p style="margin:0">${msg}</p></div><div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn ${danger?'danger':'pri'}" id="okb">${esc(ok)}</button></div>`,d=>{d.querySelector('#okb').onclick=async()=>{d.querySelector('#okb').disabled=true;try{await fn();closeModal()}catch(e){fail(e);d.querySelector('#okb').disabled=false}}},'cfm')}
 function fail(e){console.error(e);if(e&&(e.code==='permission-denied'||/insufficient permissions/i.test(e.message||''))){toast("Your account can't change this. Only the owner can.");return}toast('Could not save: '+((e&&e.message)||'try again'))}
 
 /* ---------- storage: same database as the POS ---------- */
@@ -250,7 +288,7 @@ const COA_DEF=[
  ['1000','Cash in drawer (till)','cash',{sys:1,money:1}],['1005','Petty cash','cash',{money:1}],['1010','Bank – current account','cash',{money:1,bank:1}],
  ['1020','Card payments to be settled','recv',{sys:1}],['1030','Cash with delivery staff','cash',{sys:1}],['1040','Takings awaiting deposit','cash',{sys:1,money:1}],
  ['1100','Trade receivables – credit customers','recv',{sys:1,party:'c'}],['1110','Delivery platform receivables','recv',{sys:1,party:'x'}],['1120','Staff advances and cash shortages','recv',{sys:1,party:'e'}],
- ['1150','Prepayments and security deposits','prepay',{}],['1200','Inventory – raw materials','inv',{sys:1}],['1300','VAT recoverable (input tax)','vatin',{sys:1}],
+ ['1150','Prepayments','prepay',{sys:1}],['1160','Security deposits paid (refundable)','prepay',{}],['1200','Inventory – raw materials','inv',{sys:1}],['1300','VAT recoverable (input tax)','vatin',{sys:1}],
  ['1500','Kitchen equipment','ppe',{fa:1}],['1510','Furniture and fittings','ppe',{fa:1}],['1520','Vehicles','ppe',{fa:1}],['1530','Computers and POS hardware','ppe',{fa:1}],['1540','Leasehold improvements','ppe',{fa:1}],
  ['1590','Accumulated depreciation','ppe',{sys:1}],
  ['2000','Trade payables – suppliers','pay',{sys:1,party:'s'}],['2010','Accrued expenses','accr',{}],['2020','Salaries payable','accr',{sys:1,party:'e'}],
@@ -271,7 +309,7 @@ const EMIRATES={'Abu Dhabi':'1a','Dubai':'1b','Sharjah':'1c','Ajman':'1d','Umm A
 const SET_DEF={legal:'Wahid Karak Cafe LLC',licence:'',trn:'',ctTrn:'',emirate:'Dubai',fyStart:1,vatFreq:'q',vatStart:1,start:'',lock:'',lockM:'',nonDrawer:'1010',expMap:{},vatRate:5,sbrPrev:true,addr:'Mina Bazar, Al Fahidi, Dubai, UAE'};
 
 /* ---------- state ---------- */
-const A={ready:false,role:'',user:null,set:clone(SET_DEF),coa:{},pos:{},jm:{},fa:{},emp:{},rec:{},vat:{},ct:{},
+const A={ready:false,role:'',user:null,set:clone(SET_DEF),coa:{},pos:{},jm:{},fa:{},emp:{},pp:{},rec:{},vat:{},ct:{},
   posSet:{},sup:{},staff:{},cust:{},users:{},sync:{busy:false,last:0,changedLocked:[],msg:''},loaded:{}};
 let UI={view:'dash',rp:'fy',rFrom:'',rTo:'',rep:'pl',acct:'1010',txQ:'',txSrc:'',vatP:'',ctY:'',payM:'',bankA:'1010',partyT:'c',auditQ:''};
 const canOwner=()=>A.role==='owner';
@@ -337,14 +375,14 @@ function vatTest(asOf){const from=addDays(asOf,-364);const p=plData(from,asOf);c
   return{from,total:t,days:per,next30,pct:t/VAT_REG.must}}
 function checkLines(lines){const dr=r2(lines.reduce((s,l)=>s+(+l.dr||0),0)),cr=r2(lines.reduce((s,l)=>s+(+l.cr||0),0));return{dr,cr,ok:Math.abs(dr-cr)<0.005&&dr>0}}
 function nextNo(k,prefix){const y=k.slice(0,4);let m=0;manualEntries(true).forEach(e=>{const x=String(e.no||'');if(x.startsWith(prefix+'-'+y+'-')){const n=+x.split('-').pop();if(n>m)m=n}});return `${prefix}-${y}-${String(m+1).padStart(4,'0')}`}
-const SRC_N={pos:'POS day',man:'Journal',ob:'Opening balances',out:'Payment / bill',in:'Money in',xfer:'Transfer',card:'Card settlement',plat:'Platform payout',dep:'Depreciation',fa:'Asset',disp:'Asset disposal',pay:'Payroll',payp:'Salary payment',eosb:'Gratuity provision',vat:'VAT return',vatp:'VAT payment',ct:'Corporate tax',supp:'Supplier payment',custr:'Customer receipt'};
-const SRC_PREFIX={man:'JV',ob:'OB',out:'PV',in:'RV',xfer:'TR',card:'CS',plat:'PP',dep:'DEP',fa:'FA',disp:'FA',pay:'PAY',payp:'PAY',eosb:'EOS',vat:'VAT',vatp:'VAT',ct:'CT',supp:'PV',custr:'RV'};
+const SRC_N={pos:'POS day',man:'Journal',ob:'Opening balances',out:'Payment / bill',in:'Money in',xfer:'Transfer',card:'Card settlement',plat:'Platform payout',dep:'Depreciation',fa:'Asset',disp:'Asset disposal',pay:'Payroll',payp:'Salary payment',eosb:'Gratuity provision',ppa:'Prepayments released',vat:'VAT return',vatp:'VAT payment',ct:'Corporate tax',supp:'Supplier payment',custr:'Customer receipt'};
+const SRC_PREFIX={man:'JV',ob:'OB',out:'PV',in:'RV',xfer:'TR',card:'CS',plat:'PP',dep:'DEP',fa:'FA',disp:'FA',pay:'PAY',payp:'PAY',eosb:'EOS',ppa:'PPA',vat:'VAT',vatp:'VAT',ct:'CT',supp:'PV',custr:'RV'};
 async function saveEntry(e){if(!canWrite())throw{code:'permission-denied'};
-  e.lines=e.lines.map(l=>{const o={a:l.a,dr:r2(l.dr),cr:r2(l.cr)};if(l.p)o.p=l.p;if(l.vb)o.vb=l.vb;if(l.d)o.d=String(l.d).slice(0,120);return o}).filter(l=>l.dr||l.cr);
+  e.lines=e.lines.map(l=>{const o={a:l.a,dr:r2(l.dr),cr:r2(l.cr)};if(l.p)o.p=l.p;if(l.vb)o.vb=l.vb;if(l.d)o.d=String(l.d).slice(0,120);if(l.k)o.k=l.k;return o}).filter(l=>l.dr||l.cr);
   const c=checkLines(e.lines);if(!c.ok)throw{message:`Debits ${fmt(c.dr)} and credits ${fmt(c.cr)} must be equal and more than zero.`};
   if(isLocked(e.date))throw{message:`${dstr(e.date)} is in a locked period (locked up to ${dstr(A.set.lock)}).`};
   if(!vatOn(e.date)&&!['vat','vatp'].includes(e.src)&&e.lines.some(l=>l.a==='1300'||l.vb==='P'||l.vb==='R'))e.lines=foldVat(e.lines);
-  const isNew=!e.id;if(isNew){e.id=uid('j');e.ts=Date.now();e.by=who();e.no=e.no||nextNo(e.date,SRC_PREFIX[e.src]||'JV')}
+  const isNew=!e.id||e.fresh;delete e.fresh;if(isNew){e.id=e.id||uid('j');e.ts=Date.now();e.by=who();e.no=e.no||nextNo(e.date,SRC_PREFIX[e.src]||'JV')}
   else{const old=A.jm[e.id];if(old&&old.date.slice(0,7)!==e.date.slice(0,7)){await DB.doc('accj/'+old.date.slice(0,7)).mergeSet({o:{[e.id]:{void:true,moved:e.date,voidTs:Date.now(),voidBy:who(),voidWhy:'Moved to '+e.date}}})}
     e.hist=Object.assign({},(old&&old.hist)||{},{[uid('h')]:{ts:Date.now(),by:who(),what:'Edited'}});e.ets=Date.now()}
   const m=e.date.slice(0,7);await DB.doc('accj/'+m).mergeSet({m,o:{[e.id]:clone(e)}});return e}
@@ -424,17 +462,21 @@ bank:'<path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',vat:
 ct:'<path d="M4 21V9l8-6 8 6v12z"/><path d="M9 21v-6h6v6"/>',assets:'<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 7V5h8v2"/>',
 payroll:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>',
 audit:'<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+prepay:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/>',menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
 more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'};
 const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
-const VIEWS=[['dash','Overview','Books'],['tx','Transactions'],['pos','POS days'],['reports','Statements'],['ledger','Ledger'],['parties','Receivable & payable'],['bank','Bank & cash'],
-  ['vat','VAT','Tax'],['ct','Corporate tax'],['assets','Fixed assets','Records'],['payroll','Payroll'],['audit','Audit trail'],['settings','Settings']];
-const MOBILE=['dash','tx','reports','vat'];
-function paintRail(){const al=alerts().filter(a=>a.lvl==='bad').length;
-  $('#rail').innerHTML=`<div class="brand"><img src="logo-96.png" alt=""><div><b>Wahid Karak</b><span>Accounts</span></div></div>`+
-   VIEWS.map(([k,l,sep])=>`${sep?`<div class="navsep">${sep}</div>`:''}<button class="nav ${UI.view===k?'on':''} ${MOBILE.includes(k)?'':'x'}" data-a="go" data-v="${k}">${icon(k)}<span>${l}</span>${k==='dash'&&al?`<span class="cnt">${al}</span>`:''}</button>`).join('')+
-   `<button class="nav mob" data-a="more">${icon('more')}<span>More</span></button><div class="spacer"></div>`+
-   `<div class="small x" style="padding:8px 10px;color:#B9A6CF">${esc(A.user?A.user.email:'Demo mode')}<br>${esc(A.role==='owner'?'Owner':A.role==='accountant'?'Accountant':'')}</div>`+
-   (A.user?`<button class="nav x" data-a="signOut">${icon('out')}<span>Sign out</span></button>`:'')}
+const VIEWS=[['dash','Dashboard','Overview'],['pos','POS Days','Sales & Purchases'],['parties','Customers & Suppliers'],['bank','Bank & Cash','Banking'],['tx','Transactions & Vouchers'],
+  ['ledger','Chart of Accounts','Accounting'],['assets','Fixed Assets'],['prepay','Prepayments'],['payroll','Staff & Gratuity'],
+  ['vat','VAT Return (201)','Tax & Reports'],['ct','Corporate Tax'],['reports','Financial Reports'],['audit','Audit Trail'],['settings','Company & Settings','Setup']];
+function paintRail(){const al=A.ready?alerts().filter(a=>a.lvl==='bad').length:0;
+  $('#rail').innerHTML=`<div class="brand"><img src="logo-96.png" alt=""><div><b>Wahid Karak Cafe LLC</b><span>Accounts</span></div></div>`+
+   VIEWS.map(([k,l,sep])=>`${sep?`<div class="navsep">${sep}</div>`:''}<button class="nav ${UI.view===k?'on':''}" data-a="go" data-v="${k}">${icon(k)}<span>${l}</span>${k==='dash'&&al?`<span class="cnt">${al}</span>`:''}</button>`).join('')+
+   `<div class="spacer"></div><div class="who"><b>${esc(A.user?A.user.email:'Demo mode')}</b>${esc(A.role==='owner'?'Owner':A.role==='accountant'?'Accountant':'')}</div>`+
+   (A.user?`<button class="nav" data-a="signOut">${icon('out')}<span>Sign out</span></button>`:'');paintTop()}
+function paintTop(){const v=VIEWS.find(x=>x[0]===UI.view)||VIEWS[0];const s=A.sync;const st=!A.ready?'':s.busy?'busy':DB&&DB.local?'local':'ok';
+  const txt=!A.ready?'Connecting…':s.busy?(s.msg||'Reading the POS…'):(DB&&DB.local?'Demo · this browser':'Live')+(s.last?' · POS read '+tstr(s.last):'');
+  $('#top').innerHTML=`<button class="btn ghost menu-btn" data-a="navOpen" aria-label="Menu">${icon('menu')}</button><h1>${esc(A.set.start||UI.view==='settings'?v[1]:'Set up the books')}</h1><span class="sp"></span>
+   <span id="sync" class="${st}" title="${esc(txt)}"><i></i><span>${esc(txt)}</span></span>${A.ready&&A.set.start&&canWrite()?`<button class="btn sm" data-a="sync" ${s.busy?'disabled':''}>Update from POS</button>`:''}`}
 const RENDER={};
 function paint(){const app=document.querySelector('.app');
   if(A.auth==='out'){app.classList.add('solo');$('#view').innerHTML=loginHtml();return}
@@ -443,7 +485,7 @@ function paint(){const app=document.querySelector('.app');
   if(!A.ready){$('#view').innerHTML='<div class="empty" style="margin-top:20vh"><b>Opening the books…</b>Reading your ledger and the POS.</div>';return}
   if(!A.set.start&&UI.view!=='settings'){$('#view').innerHTML=setupHtml();return}
   const y=$('#view').scrollTop;$('#view').innerHTML=(RENDER[UI.view]||RENDER.dash)();window.scrollTo&&0;$('#view').scrollTop=y}
-function go(v){if(!VIEWS.some(x=>x[0]===v))v='dash';UI.view=v;try{history.replaceState(null,'','#'+v)}catch(e){}closeModal();paint();window.scrollTo(0,0)}
+function go(v){if(!VIEWS.some(x=>x[0]===v))v='dash';UI.view=v;document.querySelector('.app').classList.remove('navopen');try{history.replaceState(null,'','#'+v)}catch(e){}closeModal();paint();window.scrollTo(0,0)}
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==UI.view)go(h)});
 function loginHtml(){return `<div class="panel" style="max-width:420px;margin:8vh auto 0;text-align:center"><img src="logo-240.png" alt="Wahid Karak Cafe" style="width:120px;height:120px;border-radius:18px;margin:0 auto 10px;display:block">
  <h1>Accounts</h1><p class="small muted">For the owner and the accountant only. Sign in with the same email you use for the POS.</p>
@@ -476,7 +518,9 @@ function alerts(){return cached('alerts',()=>{const out=[];const t=today();if(!A
   const vp=!vatRegd()?[]:vatPeriods(3).slice(1).filter(p=>p.to>=A.set.start&&p.to>=(A.set.vatFrom||'')&&!A.vat[p.key]);vp.forEach(p=>{const due=vatDue(p);const dl=daysBetween(t,due);out.push({lvl:dl<0?'bad':dl<=10?'warn':'info',m:`VAT return ${vatLabel(p)} not marked as filed. Due ${dstr(due)}${dl<0?` (${-dl} days late)`:` (${dl} days left)`}.`,go:'vat'})});
   const cash=balAt('1000',t);if(cash<-0.01)out.push({lvl:'bad',m:`Cash in drawer shows ${aed(cash)}. Post the opening float in Opening balances.`,go:'tx'});
   const unclosed=Object.values(A.pos).filter(p=>!p.closed&&p.date<addDays(t,-1)).length;if(unclosed)out.push({lvl:'warn',m:`${unclosed} POS day${unclosed>1?'s were':' was'} not closed in the till, so cash over/short is missing.`,go:'pos'});
-  const depDue=depMonthsDue();if(depDue.length)out.push({lvl:'warn',m:`Depreciation not posted for ${depDue.map(mname).join(', ')}.`,go:'assets'});
+  if(!canWrite()){const depDue=depMonthsDue();if(depDue.length)out.push({lvl:'warn',m:`Depreciation not posted for ${depDue.map(mname).join(', ')}.`,go:'assets'})}
+  ppList().forEach(p=>{const d=daysBetween(t,p.to);if(d>=0&&d<=30)out.push({lvl:'warn',m:`${p.name} runs out on ${dstr(p.to)}. Renew it and add the next payment under Prepayments.`,go:'prepay'})});
+  const nj=empList().filter(e=>!e.join||!(+e.basic)).length;if(nj)out.push({lvl:'warn',m:`${nj} employee${nj>1?'s have':' has'} no joining date or basic salary, so gratuity is not being accrued.`,go:'payroll'});
   const lm=addMonths(firstOfMonth(),-1);if(Object.keys(A.emp.items||{}).length&&lm>=A.set.start.slice(0,7)+'-01'&&!manualEntries().some(e=>e.src==='pay'&&e.ref===lm.slice(0,7)))out.push({lvl:'warn',m:`Payroll for ${mname(lm)} has not been posted.`,go:'payroll'});
   const bk=(A.rec['1010']||{}).st;if(balAt('1010',t)&&(!bk||daysBetween(bk.date,t)>40))out.push({lvl:'warn',m:'The bank account has not been reconciled in the last 40 days.',go:'bank'});
   const lic=A.posSet.licenseExp;if(lic&&daysBetween(t,lic)<=30)out.push({lvl:daysBetween(t,lic)<0?'bad':'warn',m:`Trade licence ${daysBetween(t,lic)<0?'expired':'expires'} on ${dstr(lic)}.`,go:'settings'});
@@ -530,7 +574,7 @@ RENDER.dash=function(){const t=today();const m=plData(firstOfMonth(),t);const fy
   const cash=moneyAccts().reduce((s,a)=>s+balAt(a.code,t),0)+balAt('1030',t);
   const ar=balAt('1100',t)+balAt('1110',t)+balAt('1020',t);const ap=-balAt('2000',t);const vp=vatPeriodOf(t);const vr=vatReturn(vp.from,vp.to);
   const al=alerts();const mo=monthly(12);const dl=deadlines();
-  return `<div class="topbar"><h1>Overview</h1><span class="muted small">${esc(A.set.legal)} · FY ${fy.label}</span>${syncChip()}</div>
+  return `<div class="topbar"><h1>Overview</h1><span class="muted small">${esc(A.set.legal)} · FY ${fy.label}</span></div>
   ${al.length?`<div class="stack" style="margin-bottom:14px">${al.slice(0,6).map(a=>`<div class="alert ${a.lvl}"><div class="grow">${esc(a.m)}</div>${a.go?`<button class="btn sm" data-a="go" data-v="${a.go}">Open</button>`:''}</div>`).join('')}</div>`:''}
   <div class="kpis" style="margin-bottom:14px">
    <div class="kpi"><div class="lbl">Sales this month</div><div class="v">${fmt(m.rev)}</div><div class="d">excl. VAT · gross margin ${(m.gm*100).toFixed(0)}%</div></div>
@@ -542,7 +586,7 @@ RENDER.dash=function(){const t=today();const m=plData(firstOfMonth(),t);const fy
    ${vatRegd()?`<div class="kpi"><div class="lbl">VAT so far · ${esc(vatLabel(vp))}</div><div class="v">${fmt(Math.abs(vr.b14))}</div><div class="d">${vr.b14<0?'refundable':'to pay'} · due ${dstr(vatDue(vp))}</div></div>`:(()=>{const vt=vatTest(t);return `<div class="kpi" data-a="go" data-v="vat" style="cursor:pointer"><div class="lbl">VAT threshold · 12 months</div><div class="v">${fmt(vt.total)}</div><div class="d">${Math.round(vt.pct*100)}% of AED 375,000 · not registered</div><div style="height:5px;background:var(--surface-2);border-radius:3px;margin-top:6px"><div style="height:5px;width:${Math.min(100,vt.pct*100)}%;background:${vt.pct>=1?'var(--bad)':vt.pct>=.8?'var(--warn)':'var(--ok)'};border-radius:3px"></div></div></div>`})()}
   </div>
   <div class="grid2"><div class="panel"><h2>Last 12 months</h2>${barChart(mo)}<div class="row small muted" style="margin-top:6px"><span><span class="statusdot" style="background:var(--plum)"></span>Sales</span><span><span class="statusdot" style="background:var(--gold)"></span>Costs</span><span><span class="statusdot" style="background:var(--ok)"></span>Profit</span></div></div>
-   <div class="panel"><h2>Deadlines</h2>${dl.map(x=>{const d=daysBetween(t,x.d);return `<div class="deadline"><div><b>${esc(x.m)}</b><div class="small muted">${dstr(x.d)}${x.st?' · '+esc(x.st):''}</div></div><span class="pill ${x.st==='Filed'?'p-ok':d<0?'p-bad':d<=14?'p-warn':'p-mute'}">${x.st==='Filed'?'Done':d<0?-d+' days late':d+' days'}</span></div>`}).join('')}</div></div>
+   <div class="stack">${monthEndPanel()}<div class="panel"><h2>Deadlines</h2>${dl.map(x=>{const d=daysBetween(t,x.d);return `<div class="deadline"><div><b>${esc(x.m)}</b><div class="small muted">${dstr(x.d)}${x.st?' · '+esc(x.st):''}</div></div><span class="pill ${x.st==='Filed'?'p-ok':d<0?'p-bad':d<=14?'p-warn':'p-mute'}">${x.st==='Filed'?'Done':d<0?-d+' days late':d+' days'}</span></div>`}).join('')}</div></div></div>
   <div class="grid2" style="margin-top:14px"><div class="panel"><h2>This month by cost type</h2>${costTable(m)}</div>
    <div class="panel"><div class="row" style="justify-content:space-between"><h2>Latest entries</h2><button class="btn sm" data-a="go" data-v="tx">All</button></div>${entryTable(entries().slice(-8).reverse(),true)}</div></div>`};
 function costTable(p){const rows=[['Cost of sales',p.cos],['Staff costs',p.opx.staff],['Rent and utilities',p.opx.occ],['Selling and delivery',p.opx.sell],['General and admin',p.opx.admin],['Depreciation',p.opx.dep],['Finance costs',p.fin]].filter(x=>Math.abs(x[1])>0.004);
@@ -584,7 +628,7 @@ function printEntry(e){const c=checkLines(e.lines);printReport(SRC_N[e.src]==='J
 
 /* ---------- POS DAYS ---------- */
 RENDER.pos=function(){const list=Object.values(A.pos).sort((a,b)=>b.date.localeCompare(a.date));const ch=A.sync.changedLocked;
-  return `<div class="topbar"><h1>POS days</h1>${syncChip()}</div>
+  return `<div class="topbar"><h1>POS days</h1></div>
   <div class="alert info" style="margin-bottom:12px"><div class="grow">Each day in the till becomes one journal entry here: sales and VAT by payment type, cost of materials, khata payments, expenses, supplier bills and payments, wastage, delivery cash and the cash over/short from Day close. Today shows straight away as <b>Not closed</b> and is completed when the day is closed. While Accounts is open it re-reads the POS every few minutes and whenever you come back to this tab.${A.sync.msg?`<div class="small" style="margin-top:4px"><b>${esc(A.sync.msg)}</b></div>`:''}</div></div>
   ${ch.length?`<div class="alert bad" style="margin-bottom:12px"><div class="grow">These days changed in the POS after the period was locked, so the books still show the old figures: ${ch.map(dstr).join(', ')}.</div></div>`:''}
   <div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="small muted">${list.length} days posted since ${dstr(A.set.start)}</span>${canWrite()?`<div class="row"><input type="date" id="rsFrom" value="${esc(A.set.start)}" style="width:auto"><button class="btn sm" data-a="resync">Re-read from this date</button></div>`:''}</div>
@@ -803,13 +847,14 @@ const depAll=M=>r2(faList().reduce((s,a)=>s+depTo(a,M),0));
 function depPosted(M){return r2(manualEntries().filter(e=>e.src==='dep'&&e.ref<=M).reduce((s,e)=>s+e.lines.filter(l=>l.a==='6800').reduce((x,l)=>x+l.dr-l.cr,0),0))}
 function depMonthsDue(){const fa=faList();if(!fa.length||!A.set.start)return [];const last=prevYM(today().slice(0,7));const startM=ym(A.set.start);let m=fa.map(a=>ym(a.date)).sort()[0];if(m<startM)m=startM;const out=[];const base=depAll(prevYM(startM));
   while(m<=last){const has=manualEntries().some(e=>e.src==='dep'&&e.ref===m);if(!has&&r2(depAll(m)-base-depPosted(m))>0.004)out.push(m+'-01');m=addMonths(m+'-01',1).slice(0,7)}return out}
-RENDER.assets=function(){const t=today();const M=ym(t);const fa=faList();const due=depMonthsDue();
+RENDER.assets=function(){const t=today();const M=ym(lastClosedME());const fa=faList();const adj=canWrite()?autoDue('dep'):null;const lastDep=manualEntries().filter(e=>e.src==='dep').sort((a,b)=>b.date.localeCompare(a.date))[0];
   const rows=fa.map(a=>{const d=depTo(a,M);return `<tr class="click" data-a="faView" data-id="${a.id}"><td>${esc(a.name)}${a.disp?' <span class="pill p-mute">disposed</span>':''}<div class="small muted">${esc(acct(a.acct).name)}</div></td><td class="num">${dstr(a.date)}</td><td class="r">${fmt(a.cost)}</td><td class="r">${a.life} yrs</td><td class="r">${fmt(d)}</td><td class="r"><b>${fmt(a.disp?0:r2(a.cost-d))}</b></td></tr>`});
   const tc=fa.filter(a=>!a.disp).reduce((s,a)=>s+(+a.cost||0),0),td=fa.filter(a=>!a.disp).reduce((s,a)=>s+depTo(a,M),0);
-  return `<div class="topbar"><h1>Fixed assets</h1>${canWrite()?'<button class="btn pri" data-a="faNew">+ Asset</button>':''}${due.length&&canWrite()?`<button class="btn gold" data-a="depPost">Post depreciation (${due.length} month${due.length>1?'s':''})</button>`:''}<button class="btn" data-a="faPrint">Print register</button></div>
-  <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="lbl">Cost</div><div class="v">${fmt(tc)}</div></div><div class="kpi"><div class="lbl">Depreciated to date</div><div class="v">${fmt(td)}</div></div><div class="kpi"><div class="lbl">Net book value</div><div class="v">${fmt(tc-td)}</div></div><div class="kpi"><div class="lbl">Per month</div><div class="v">${fmt(fa.filter(a=>!a.disp).reduce((s,a)=>s+(depTo(a,M)<r2(a.cost-(+a.resid||0))?r2((a.cost-(+a.resid||0))/(a.life*12)):0),0))}</div></div></div>
+  return `<div class="topbar"><h1>Fixed assets</h1>${canWrite()?'<button class="btn pri" data-a="faNew">+ Asset</button>':''}<button class="btn" data-a="faPrint">Print register</button></div>
+  <div class="alert ${adj?'warn':'ok'}" style="margin-bottom:12px"><div class="grow">${adj?`Depreciation adjustment of ${aed(adj.amt)} is due for ${mname(lastClosedME())} after a change to the register.`:`Depreciation is posted automatically at every month end${lastDep?`. Last: ${esc(lastDep.no)} for ${mname(lastDep.date)}`:''}.`}</div>${adj?'<button class="btn sm pri" data-a="autoAdj" data-v="dep">Post adjustment</button>':''}</div>
+  <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="lbl">Cost</div><div class="v">${fmt(tc)}</div></div><div class="kpi"><div class="lbl">Depreciated to ${esc(mname(lastClosedME()))}</div><div class="v">${fmt(td)}</div></div><div class="kpi"><div class="lbl">Net book value</div><div class="v">${fmt(tc-td)}</div></div><div class="kpi"><div class="lbl">Per month</div><div class="v">${fmt(fa.filter(a=>!a.disp).reduce((s,a)=>s+(depTo(a,M)<r2(a.cost-(+a.resid||0))?r2((a.cost-(+a.resid||0))/(a.life*12)):0),0))}</div></div></div>
   <div class="panel">${fa.length?`<div class="tbl-wrap"><table><thead><tr><th>Asset</th><th>Bought</th><th class="r">Cost</th><th class="r">Life</th><th class="r">Depreciation</th><th class="r">Book value</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<div class="empty"><b>No assets yet</b>Add equipment that lasts more than a year and costs more than about AED 1,000: karak machine, fridge, chiller, furniture, POS tablets, fit-out.</div>'}
-  <p class="small muted">Straight-line depreciation by month from the month of purchase (IFRS for SMEs section 17). Suggested lives: kitchen equipment 5 years, furniture 5, computers 3, vehicles 5, fit-out over the lease term.</p></div>`};
+  <p class="small muted">Straight-line depreciation by month from the month of purchase (IFRS for SMEs section 17), posted automatically at each month end (Dr 6800 Depreciation, Cr 1590 Accumulated depreciation). A back-dated asset is caught up month by month. Suggested lives: kitchen equipment 5 years, furniture 5, computers 3, vehicles 5, fit-out over the lease term.</p></div>`};
 function faForm(a){a=a||{name:'',acct:'1500',date:today(),cost:'',life:5,resid:0};const isNew=!a.id;
   openModal(`<div class="dlg-h"><h2>${isNew?'New fixed asset':'Edit asset'}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
    <label class="field"><span class="lbl">Asset</span><input id="fa_n" value="${esc(a.name)}" placeholder="e.g. Karak boiler 30L"></label>
@@ -822,7 +867,7 @@ function faForm(a){a=a||{name:'',acct:'1500',date:today(),cost:'',life:5,resid:0
     if(!o.name||o.cost<=0||!o.date){toast('Fill in the name, date and cost.');return}const id=a.id||uid('fa');
     try{if(isNew){const pf=d.querySelector('#fa_p').value;if(pf){const vb=d.querySelector('#fa_v').value;const vat=vb?r2(o.cost*(+A.set.vatRate||5)/100):0;const sup=d.querySelector('#fa_s').value.trim();const pl=payFromLine(pf,r2(o.cost+vat),sup);
        await saveEntry({src:'fa',date:o.date,memo:'Asset bought: '+o.name,ref:d.querySelector('#fa_i').value.trim(),payee:sup,trn:'',lines:[{a:o.acct,dr:o.cost,cr:0,vb},vat?{a:'1300',dr:vat,cr:0,vb:'P'}:null,pl].filter(Boolean)})}}
-     await DB.doc('acc/fa').mergeSet({items:{[id]:o}});closeModal();toast('Asset saved')}catch(e){fail(e)}};
+     await DB.doc('acc/fa').mergeSet({items:{[id]:o}});closeModal();toast('Asset saved');setTimeout(autoPost,400)}catch(e){fail(e)}};
    const x=d.querySelector('#fa_x');if(x)x.onclick=()=>faDispose(a)})}
 function faDispose(a){openModal(`<div class="dlg-h"><h2>Dispose of ${esc(a.name)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b"><div class="fgrid"><label class="field"><span class="lbl">Date</span><input id="dx_d" type="date" value="${today()}"></label><label class="field"><span class="lbl">Sold for (0 if scrapped)</span><input id="dx_p" type="number" step="0.01" value="0"></label><label class="field"><span class="lbl">Money received into</span><select id="dx_a">${payFromOpts('1010',true)}</select></label></div><p class="small muted" style="margin:0">Depreciation runs to the end of the disposal month. The gain or loss goes to account 4910.</p></div><div class="dlg-f"><button class="btn pri" id="dx_go">Dispose</button></div>`,d=>{
   d.querySelector('#dx_go').onclick=async()=>{const dt=d.querySelector('#dx_d').value,pr=r2(+d.querySelector('#dx_p').value||0);const ad=depTo(Object.assign({},a,{disp:{date:dt}}),ym(dt));const gain=r2(pr-(a.cost-ad));
@@ -839,25 +884,28 @@ function gratuity(e,asOf){if(!e.join||!(+e.basic))return{years:0,days:0,amt:0};c
   const days=Math.min(yrs,5)*21+Math.max(0,yrs-5)*30;const amt=Math.min(r2(+e.basic/30*days),r2(+e.basic*24));return{years:yrs,days,amt:r2(amt)}}
 const ep=e=>'e:'+e.name;
 RENDER.payroll=function(){const t=today();const emps=empList(true);const M=UI.payM||addMonths(firstOfMonth(),-1).slice(0,7);const run=manualEntries().find(e=>e.src==='pay'&&e.ref===M);
-  const prov=partyBalances('2500',t);const pay=partyBalances('2020',t);const gTot=empList().reduce((s,e)=>s+gratuity(e,t).amt,0);const pTot=-Object.values(prov).reduce((s,v)=>s+v,0);
+  const pay=partyBalances('2020',t);const prov=partyBalances('2500',t);const gTot=r2(empList().reduce((s,e)=>s+gratuity(e,t).amt,0)+empList(true).filter(e=>e.active===false).reduce((s,e)=>s+Math.max(0,-(prov[ep(e)]||0)),0));const eAdj=canWrite()?autoDue('eosb'):null;const noJoin=empList().filter(e=>!e.join||!(+e.basic));
   return `<div class="topbar"><h1>Payroll</h1>${canWrite()?'<button class="btn" data-a="empNew">+ Employee</button><button class="btn" data-a="empImport">Import from POS staff</button>':''}</div>
   <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="lbl">Monthly payroll</div><div class="v">${fmt(empList().reduce((s,e)=>s+(+e.basic||0)+(+e.allow||0),0))}</div><div class="d">${empList().length} active</div></div>
    <div class="kpi"><div class="lbl">Salaries still to pay</div><div class="v">${fmt(-Object.values(pay).reduce((s,v)=>s+v,0))}</div></div>
-   <div class="kpi"><div class="lbl">Gratuity earned to date</div><div class="v">${fmt(gTot)}</div><div class="d">in the books ${fmt(pTot)}</div></div></div>
+   <div class="kpi"><div class="lbl">Gratuity earned to today</div><div class="v">${fmt(gTot)}</div><div class="d">incl. leavers not yet paid</div></div>
+   <div class="kpi"><div class="lbl">Provision in books (2500)</div><div class="v">${fmt(-balAt('2500',t))}</div><div class="d">posted to ${dstr(lastClosedME())}, next at month end</div></div></div>
+   ${eAdj?`<div class="alert warn" style="margin-bottom:12px"><div class="grow">Gratuity adjustment of ${aed(eAdj.amt)} is due for ${mname(lastClosedME())} after a change to staff details.</div><button class="btn sm pri" data-a="autoAdj" data-v="eosb">Post adjustment</button></div>`:`<div class="alert ok" style="margin-bottom:12px"><div class="grow">Gratuity is accrued automatically for each employee at every month end (Dr 6020, Cr 2500).</div></div>`}
+   ${noJoin.length?`<div class="alert warn" style="margin-bottom:12px"><div class="grow">Add the joining date and basic salary for ${noJoin.map(e=>esc(e.name)).join(', ')} so gratuity can be worked out.</div></div>`:''}
   <div class="grid2"><div class="panel stack"><div class="row" style="justify-content:space-between"><h2>Month</h2><input type="month" data-in="payM" value="${esc(M)}" style="width:auto"></div>
    ${run?`<div class="alert ok"><div class="grow">Payroll for ${mname(M+'-01')} is posted (${esc(run.no)}): gross ${fmt(run.lines.filter(l=>l.a==='6000').reduce((s,l)=>s+l.dr,0))}.</div><button class="btn sm" data-a="viewEntry" data-id="${esc(run.id)}">View</button></div>`:`<p class="small muted" style="margin:0">Not posted yet for ${mname(M+'-01')}.</p>`}
-   ${canWrite()?`<div class="row">${run?'':'<button class="btn pri" data-a="payRun">Run payroll</button>'}<button class="btn" data-a="payPay">Pay salaries</button><button class="btn" data-a="eosbPost">Update gratuity provision</button><button class="btn" data-a="wpsCsv">WPS salary list (CSV)</button></div>`:''}
+   ${canWrite()?`<div class="row">${run?'':'<button class="btn pri" data-a="payRun">Run payroll</button>'}<button class="btn" data-a="payPay">Pay salaries</button><button class="btn" data-a="wpsCsv">WPS salary list (CSV)</button></div>`:''}
    <p class="small muted" style="margin:0">Running payroll books gross salaries as an expense and as owed to each person. Paying salaries clears what is owed from the bank (WPS) or cash. Cash shortages that the POS cut from a delivery person's salary are already deducted.</p></div>
-  <div class="panel"><h2>Employees</h2>${emps.length?`<div class="tbl-wrap"><table><thead><tr><th>Name</th><th class="r">Basic</th><th class="r">Allowances</th><th>Joined</th><th class="r">Gratuity</th><th class="r">Unpaid</th></tr></thead><tbody>${emps.map(e=>{const g=gratuity(e,t);return `<tr class="click ${e.active===false?'void':''}" data-a="empEdit" data-id="${e.id}"><td>${esc(e.name)}${e.mol?`<div class="small muted">MOL ${esc(e.mol)}</div>`:''}</td><td class="r">${fmt(e.basic||0)}</td><td class="r">${fmt(e.allow||0)}</td><td class="num small">${e.join?dstr(e.join):'<span class="pill p-warn">add</span>'}</td><td class="r">${fmt(g.amt)}<div class="small muted">${g.years.toFixed(1)} yrs</div></td><td class="r">${fmt(-(pay[ep(e)]||0))}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No employees</b>Import them from the POS staff list, then add basic salary, allowances and joining date.</div>'}
-  <p class="small muted">Gratuity follows the UAE Labour Law: 21 days of basic salary for each of the first 5 years and 30 days for each year after, capped at 2 years' basic. It is built up from the first day as a provision, although it is only payable after 1 year of service.</p></div></div>`};
+  <div class="panel"><h2>Employees</h2>${emps.length?`<div class="tbl-wrap"><table><thead><tr><th>Name</th><th class="r">Basic</th><th class="r">Allowances</th><th>Joined</th><th class="r">Gratuity</th><th class="r">Unpaid</th></tr></thead><tbody>${emps.map(e=>{const g=gratuity(e,t);return `<tr class="click ${e.active===false?'void':''}" data-a="empEdit" data-id="${e.id}"><td>${esc(e.name)}${e.mol?`<div class="small muted">MOL ${esc(e.mol)}</div>`:''}</td><td class="r">${fmt(e.basic||0)}</td><td class="r">${fmt(e.allow||0)}</td><td class="num small">${e.join?dstr(e.join):'<span class="pill p-warn">add</span>'}</td><td class="r">${fmt(g.amt)}<div class="small muted">${g.years.toFixed(1)} yrs${e.join&&g.years<1&&e.active!==false?' · not yet payable':''}${e.active===false?(e.leave?' · left '+dstr(e.leave):' · add last day'):''}</div></td><td class="r">${fmt(-(pay[ep(e)]||0))}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No employees</b>Import them from the POS staff list, then add basic salary, allowances and joining date.</div>'}
+  <p class="small muted">Gratuity follows the UAE Labour Law: 21 days of basic salary for each of the first 5 years and 30 days for each year after, capped at 2 years' basic. It is built up from the first day as a provision, although it is only payable after 1 year of service. When someone leaves, untick "Still working here" and enter the last working day: accrual stops there, and the final payment is recorded with Money out against account 2500.</p></div></div>`};
 function empForm(e){e=e||{name:'',basic:'',allow:'',join:'',iban:'',mol:'',active:true};const isNew=!e.id;
   openModal(`<div class="dlg-h"><h2>${isNew?'New employee':esc(e.name)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
    <div class="fgrid"><label class="field"><span class="lbl">Name</span><input id="em_n" value="${esc(e.name)}" ${isNew?'':'disabled'}></label><label class="field"><span class="lbl">Basic salary / month</span><input id="em_b" type="number" step="0.01" value="${esc(e.basic)}"></label><label class="field"><span class="lbl">Allowances / month</span><input id="em_a" type="number" step="0.01" value="${esc(e.allow)}"><span class="small muted">housing, transport, food</span></label>
    <label class="field"><span class="lbl">Joining date</span><input id="em_j" type="date" value="${esc(e.join)}"></label><label class="field"><span class="lbl">MOL / labour card no.</span><input id="em_m" value="${esc(e.mol)}"></label><label class="field"><span class="lbl">IBAN or WPS card</span><input id="em_i" value="${esc(e.iban)}"></label></div>
-   <label class="row small"><input type="checkbox" id="em_act" ${e.active!==false?'checked':''}> Still working here</label></div><div class="dlg-f"><button class="btn pri" id="em_go">Save</button></div>`,d=>{
+   <div class="fgrid"><label class="row small" style="align-self:end"><input type="checkbox" id="em_act" ${e.active!==false?'checked':''}> Still working here</label><label class="field"><span class="lbl">Last working day (if left)</span><input id="em_l" type="date" value="${esc(e.leave||'')}"></label></div></div><div class="dlg-f"><button class="btn pri" id="em_go">Save</button></div>`,d=>{
    d.querySelector('#em_go').onclick=async()=>{const n=d.querySelector('#em_n').value.trim();if(!n){toast('Enter the name.');return}if(isNew&&empList(true).some(x=>x.name.toLowerCase()===n.toLowerCase())){toast('That name is already listed.');return}
-    const o={name:n,basic:r2(+d.querySelector('#em_b').value||0),allow:r2(+d.querySelector('#em_a').value||0),join:d.querySelector('#em_j').value,mol:d.querySelector('#em_m').value.trim(),iban:d.querySelector('#em_i').value.trim(),active:d.querySelector('#em_act').checked};
-    try{await DB.doc('acc/emp').mergeSet({items:{[e.id||uid('em')]:o}});closeModal();toast('Saved')}catch(x){fail(x)}}})}
+    const o={name:n,basic:r2(+d.querySelector('#em_b').value||0),allow:r2(+d.querySelector('#em_a').value||0),join:d.querySelector('#em_j').value,mol:d.querySelector('#em_m').value.trim(),iban:d.querySelector('#em_i').value.trim(),active:d.querySelector('#em_act').checked,leave:d.querySelector('#em_l').value};if(!o.active&&!o.leave){toast('Enter the last working day.');return}if(o.active)o.leave='';
+    try{await DB.doc('acc/emp').mergeSet({items:{[e.id||uid('em')]:o}});closeModal();toast('Saved');setTimeout(autoPost,400)}catch(x){fail(x)}}})}
 function payRunForm(){const M=UI.payM||addMonths(firstOfMonth(),-1).slice(0,7);const emps=empList();if(!emps.length){toast('Add employees first.');return}
   const adv=partyBalances('1120',monthEnd(M+'-01'));
   openModal(`<div class="dlg-h"><h2>Payroll · ${mname(M+'-01')}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b"><div class="tbl-wrap"><table class="jl"><thead><tr><th>Employee</th><th class="r">Basic</th><th class="r">Allowances</th><th class="r">Overtime / bonus</th><th class="r">Recover advance</th><th class="r">Net</th></tr></thead><tbody>
@@ -880,6 +928,104 @@ async function eosbPost(){const asOf=monthEnd(addMonths(firstOfMonth(),-1));cons
   empList(true).forEach(e=>{const need=e.active===false?-(prov[ep(e)]||0):gratuity(e,asOf).amt;const have=-(prov[ep(e)]||0);const diff=r2(need-have);if(Math.abs(diff)>0.004){lines.push({a:'2500',dr:diff<0?-diff:0,cr:diff>0?diff:0,p:ep(e)});T+=diff}});
   if(!lines.length){toast('Gratuity provision is already up to date.');return}lines.push({a:'6020',dr:T>0?r2(T):0,cr:T<0?r2(-T):0});
   confirmBox('Update gratuity provision',`Brings the end-of-service provision to the amount earned at ${dstr(asOf)}: ${T>=0?'add':'release'} ${aed(Math.abs(T))}.`,'Post',()=>saveEntry({src:'eosb',date:asOf,memo:'End-of-service gratuity provision to '+dstr(asOf),lines}).then(()=>toast('Provision updated')))}
+
+/* ---------- PREPAYMENTS (rent, insurance, licence paid in advance) ---------- */
+function ppList(all){return Object.entries(A.pp.items||{}).map(([id,v])=>Object.assign({id},v)).filter(p=>all||!p.del).sort((a,b)=>(a.from||'').localeCompare(b.from||''))}
+function ppDays(p){return daysBetween(p.from,p.to)+1}
+function ppUsed(p,d){if(!p.from||!p.to||!(+p.amt)||d<p.from)return 0;const tot=ppDays(p);if(tot<=0)return r2(+p.amt);return r2(+p.amt*Math.min(tot,daysBetween(p.from,d)+1)/tot)}
+function ppBase(p){return A.set.start&&p.from<A.set.start?ppUsed(p,addDays(A.set.start,-1)):0}
+function ppPosted(id,to){let s=0;for(const e of manualEntries()){if(e.date>to)continue;for(const l of e.lines)if(l.k==='pp:'+id)s+=(+l.dr||0)-(+l.cr||0)}return r2(s)}
+const ppLeft=(p,d)=>r2(+p.amt-ppBase(p)-ppPosted(p.id,d));
+const ppMonthly=p=>r2(+p.amt/ppDays(p)*365/12);
+
+/* ---------- AUTOMATIC MONTH-END POSTINGS ----------
+   At the end of every month the books post, by themselves:
+   depreciation of fixed assets, the part of each prepayment used up in the month, and the gratuity earned by each employee.
+   Each posting is cumulative (it brings the account to the right figure), so a back-dated asset, a salary change or a
+   corrected prepayment is picked up in the next month end. One entry per kind per month, with a fixed id so two open
+   copies of the app never post twice. Locked months are skipped. Voiding an automatic entry stops it being re-posted. */
+const AUTO_K=[['dep','Depreciation'],['ppa','Prepayments released'],['eosb','Gratuity provision']];
+function autoMonths(){if(!A.set.start)return [];const out=[];let m=ym(A.set.start);const t=today();while(monthEnd(m+'-01')<t){out.push(m);m=addMonths(m+'-01',1).slice(0,7)}return out}
+const lastClosedME=()=>addDays(firstOfMonth(),-1);
+function autoCalc(k,M){const ME=monthEnd(M+'-01');const mn=mname(M+'-01');
+  if(k==='dep'){if(!faList().length)return null;const amt=r2(depAll(M)-depAll(prevYM(ym(A.set.start)))-depPosted(M));if(Math.abs(amt)<0.005)return null;
+    return{memo:'Depreciation '+mn,amt,lines:amt>0?[{a:'6800',dr:amt,cr:0,d:'Straight-line depreciation'},{a:'1590',dr:0,cr:amt}]:[{a:'1590',dr:-amt,cr:0},{a:'6800',dr:0,cr:-amt,d:'Depreciation correction'}]}}
+  if(k==='ppa'){const lines=[];let T=0;ppList().forEach(p=>{const diff=r2(ppUsed(p,ME)-ppBase(p)-ppPosted(p.id,ME));if(Math.abs(diff)<0.005)return;lines.push({a:p.acct||'6200',dr:diff>0?diff:0,cr:diff<0?-diff:0,k:'pp:'+p.id,d:p.name});T=r2(T+diff)});
+    if(!lines.length)return null;lines.push({a:'1150',dr:T<0?-T:0,cr:T>0?T:0,d:'Prepayments used in '+mn});return{memo:'Prepayments released '+mn,amt:T,lines}}
+  if(k==='eosb'){const prov=partyBalances('2500',ME);const lines=[];let T=0;const M1=M+'-01';
+    empList(true).forEach(e=>{if(!e.join||e.join>ME||!(+e.basic))return;if(e.active===false&&!e.leave)return;if(e.leave&&e.leave<M1)return;
+      const need=gratuity(e,e.leave&&e.leave<ME?e.leave:ME).amt;const have=-(prov[ep(e)]||0);const diff=r2(need-have);
+      if(Math.abs(diff)>0.004){lines.push({a:'2500',dr:diff<0?-diff:0,cr:diff>0?diff:0,p:ep(e),d:'Gratuity earned'});T=r2(T+diff)}});
+    if(!lines.length)return null;
+    const un=r2(-balAt('2500',ME)+Object.values(prov).reduce((s,v)=>s+v,0));
+    if(un>0.004){lines.push({a:'2500',dr:un,cr:0,d:'Opening provision allocated to staff'});T=r2(T-un)}
+    if(Math.abs(T)>0.004)lines.push({a:'6020',dr:T>0?T:0,cr:T<0?-T:0,d:'End-of-service benefits expense'});
+    return{memo:'Gratuity provision '+mn,amt:T,lines}}
+  return null}
+let autoBusy=false;
+const autoLoaded=()=>A.ready&&A.set.start&&['fa','emp','pp'].every(k=>A.loaded[k]);
+async function autoPost(){if(autoBusy||!canWrite()||!autoLoaded())return 0;autoBusy=true;let n=0;const done=[];
+  try{for(const M of autoMonths()){const ME=monthEnd(M+'-01');if(isLocked(ME))continue;
+    for(const [k] of AUTO_K){const id=`auto_${k}_${M}`;if(A.jm[id])continue;const c=autoCalc(k,M);if(!c)continue;
+      const e=await saveEntry({id,fresh:true,src:k,ref:M,date:ME,memo:c.memo+' (automatic)',auto:1,lines:c.lines});A.jm[id]=Object.assign({},e);bump();n++;done.push(c.memo)}}
+    // catch-up: a back-dated asset, prepayment or salary change after last month was posted
+    const LM=ym(lastClosedME());if(LM>=ym(A.set.start)&&!isLocked(lastClosedME()))for(const [k] of AUTO_K){if(!A.jm[`auto_${k}_${LM}`])continue;const c=autoCalc(k,LM);if(!c)continue;
+      const id=`auto_${k}_${LM}_${hash(JSON.stringify(c.lines))}`;if(A.jm[id])continue;
+      const e=await saveEntry({id,fresh:true,src:k,ref:LM,date:lastClosedME(),memo:c.memo+' – catch-up (automatic)',auto:1,lines:c.lines});A.jm[id]=Object.assign({},e);bump();n++;done.push(c.memo+' catch-up')}}
+  catch(e){console.warn('auto posting',e)}finally{autoBusy=false}
+  if(n){toast(n===1?done[0]+' posted automatically':`${n} month-end entries posted automatically`);schedule()}return n}
+function autoDue(k){const M=ym(lastClosedME());if(!A.set.start||M<ym(A.set.start)||isLocked(lastClosedME()))return null;return autoCalc(k,M)}
+async function autoAdjust(k){const c=autoDue(k);if(!c){toast('Already up to date.');return}const M=ym(lastClosedME());
+  const e=await saveEntry({src:k,ref:M,date:lastClosedME(),memo:c.memo+' – adjustment',auto:1,lines:c.lines});A.jm[e.id]=Object.assign({},e);bump();toast('Adjustment posted');schedule()}
+function autoStatus(M){return AUTO_K.map(([k,n])=>{const es=manualEntries().filter(e=>e.src===k&&e.ref===M);const amt=r2(es.reduce((s,e)=>s+e.lines.filter(l=>['6800','6020','1150'].includes(l.a)).reduce((x,l)=>x+(l.a==='1150'?(+l.cr||0)-(+l.dr||0):(+l.dr||0)-(+l.cr||0)),0),0));return{k,n,es,amt}})}
+function monthEndPanel(){if(!A.set.start)return '';const M=ym(lastClosedME());if(M<ym(A.set.start))return '';const st=autoStatus(M);const locked=isLocked(lastClosedME());
+  return `<div class="panel"><h2>Month end · ${mname(M+'-01')}</h2><div class="small muted" style="margin-bottom:8px">Posted automatically on the first visit after the month closes.</div>
+  ${st.map(x=>{const due=!locked&&autoCalc(x.k,M);return `<div class="deadline"><div><b>${x.n}</b><div class="small muted">${x.es.length?x.es.map(e=>esc(e.no)).join(', '):due?'waiting to post':'nothing to post'}</div></div><span class="row" style="gap:8px"><span class="num">${x.es.length?fmt(x.amt):''}</span>${x.es.length?'<span class="pill p-ok">Posted</span>':due?`<span class="pill p-warn">Due ${fmt(due.amt)}</span>`:'<span class="pill p-mute">None</span>'}</span></div>`}).join('')}
+  ${locked?'<div class="small muted">This month is locked.</div>':''}</div>`}
+
+RENDER.prepay=function(){const t=today();const L=ppList();const lc=lastClosedME();const due=canWrite()?autoDue('ppa'):null;
+  const tot=L.reduce((s,p)=>s+(+p.amt||0),0),left=L.reduce((s,p)=>s+Math.max(0,ppLeft(p,t)),0),mo=L.filter(p=>p.to>=t&&p.from<=addDays(t,31)).reduce((s,p)=>s+ppMonthly(p),0);
+  const book=balAt('1150',t),dep=balAt('1160',t);
+  return `<div class="topbar"><h1>Prepayments</h1>${canWrite()?'<button class="btn gold" data-a="ppNew">+ Prepayment</button>':''}<button class="btn" data-a="ppPrint">Print schedule</button></div>
+  <div class="kpis" style="margin-bottom:14px"><div class="kpi"><div class="lbl">Paid in advance</div><div class="v">${fmt(tot)}</div><div class="d">${L.length} item${L.length===1?'':'s'}</div></div>
+   <div class="kpi"><div class="lbl">Still to use</div><div class="v">${fmt(left)}</div><div class="d">in account 1150: ${fmt(book)}</div></div>
+   <div class="kpi"><div class="lbl">Charged per month</div><div class="v">${fmt(mo)}</div><div class="d">released at each month end</div></div>
+   <div class="kpi"><div class="lbl">Security deposits</div><div class="v">${fmt(dep)}</div><div class="d">account 1160, not charged</div></div></div>
+  ${L.length&&Math.abs(book-left)>1?`<div class="alert info" style="margin-bottom:12px"><div class="grow">The register shows ${aed(left)} still to use, account 1150 holds ${aed(book)}. A difference of ${aed(r2(book-left))} usually means the opening balance for prepayments was different, or something else was posted to 1150 (move refundable deposits to 1160 with a journal).</div></div>`:''}
+  ${due?`<div class="alert warn" style="margin-bottom:12px"><div class="grow">Adjustment of ${aed(due.amt)} is due for ${mname(lc)} after a change to the register.</div><button class="btn sm pri" data-a="autoAdj" data-v="ppa">Post adjustment</button></div>`:''}
+  <div class="panel">${L.length?`<div class="tbl-wrap"><table><thead><tr><th>Item</th><th>Period</th><th class="r">Amount</th><th class="r">Per month</th><th class="r">Used to date</th><th class="r">Balance left</th><th></th></tr></thead><tbody>${L.map(p=>{const used=r2(+p.amt-ppLeft(p,t));const pct=Math.min(100,used/(+p.amt||1)*100);const end=daysBetween(t,p.to);
+    return `<tr class="click" data-a="ppEdit" data-id="${p.id}"><td><b>${esc(p.name)}</b><div class="small muted">${esc(acct(p.acct).name)}${p.ref?' · '+esc(p.ref):''}</div></td><td class="small">${dstr(p.from)} – ${dstr(p.to)}<div class="meter" style="margin-top:5px;width:140px"><i style="width:${pct}%"></i></div></td><td class="r">${fmt(p.amt)}</td><td class="r">${fmt(ppMonthly(p))}</td><td class="r">${fmt(used)}</td><td class="r"><b>${fmt(ppLeft(p,t))}</b></td><td>${end<0?'<span class="pill p-mute">Used up</span>':end<=30?`<span class="pill p-warn">Ends in ${end} d</span>`:p.from>t?'<span class="pill p-info">Not started</span>':'<span class="pill p-ok">Running</span>'}</td></tr>`}).join('')}</tbody></table></div>`:
+   '<div class="empty"><b>No prepayments yet</b>Add rent paid by cheque for the year, shop insurance, the trade licence, Ejari, software subscriptions: anything paid now for months ahead. The books spread the cost over the months it covers.</div>'}
+  <p class="small muted" style="margin:12px 0 0">Each prepayment is charged day by day over its period (IFRS for SMEs s.2 accrual basis) and the used part moves from Prepayments (1150) to its expense account at every month end, automatically. Refundable deposits (rent, DEWA) are not expenses: record them with Money out to account 1160.</p></div>`};
+function ppForm(p){const isNew=!p;p=p||{name:'',acct:'6200',from:today(),to:addDays(addMonths(today(),12),-1),amt:'',mode:'post'};
+  const expOpts=coaList().filter(a=>atype(a.code)==='expense'&&!['6800','6020','8000','5000','6950','6990'].includes(a.code)).map(a=>`<option value="${a.code}" ${a.code===p.acct?'selected':''}>${a.code} · ${esc(a.name)}</option>`).join('');
+  openModal(`<div class="dlg-h"><h2>${isNew?'New prepayment':esc(p.name)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
+   <div class="fgrid"><label class="field" style="grid-column:1/-1"><span class="lbl">What was paid in advance</span><input id="pp_n" value="${esc(p.name)}" placeholder="e.g. Shop rent Mar 2026 – Feb 2027"></label>
+    <label class="field"><span class="lbl">Charge to</span><select id="pp_a">${expOpts}</select></label><label class="field"><span class="lbl">Amount${vatRegd()?' excl. VAT':''} (AED)</span><input id="pp_v" type="number" step="0.01" value="${esc(p.amt)}"></label>
+    <label class="field"><span class="lbl">Covers from</span><input id="pp_f" type="date" value="${esc(p.from)}"></label><label class="field"><span class="lbl">to</span><input id="pp_t" type="date" value="${esc(p.to)}"></label>
+    <label class="field"><span class="lbl">Contract / cheque ref.</span><input id="pp_r" value="${esc(p.ref||'')}"></label></div>
+   <div class="row small muted" id="pp_info"></div>
+   ${isNew?`<div class="sect">How was it paid?</div><label class="field"><select id="pp_m">
+     <option value="post">Record the payment now</option><option value="move">Already entered as an expense (POS expense or Money out): move it to prepayments</option><option value="none">Already in Prepayments 1150 (opening balance or earlier entry)</option></select></label>
+    <div class="fgrid" id="pp_pay"><label class="field"><span class="lbl">Date paid</span><input id="pp_d" type="date" value="${esc(p.from<=today()?p.from:today())}"></label><label class="field"><span class="lbl">Paid from</span><select id="pp_b">${payFromOpts('1010')}</select></label>
+     <label class="field"><span class="lbl">VAT on the invoice</span><select id="pp_x"><option value="">No VAT (e.g. Ejari, licence fees)</option><option value="P">5% VAT on the invoice (commercial rent, insurance)</option></select><span class="small muted">${vatRegd()?'Claimed back as input VAT.':'Not VAT registered: the VAT becomes part of the cost.'}</span></label><label class="field"><span class="lbl">Paid to</span><input id="pp_s" list="dlPayees" placeholder="Landlord / supplier"></label></div>${payeeList()}`
+   :`<div class="small muted">Released so far: ${aed(r2(ppBase(p)+ppPosted(p.id,'9999-12-31')))}${ppBase(p)?` (of which ${aed(ppBase(p))} before the books started)`:''}. If you change the amount or dates, the difference for past months is posted straight away in the last closed month.</div>`}
+   </div><div class="dlg-f">${!isNew&&canWrite()?'<button class="btn danger" id="pp_del">Stop and remove</button><span style="flex:1"></span>':''}${canWrite()?'<button class="btn pri" id="pp_go">Save</button>':''}</div>`,d=>{
+   const q=s=>d.querySelector(s);const info=()=>{const f=q('#pp_f').value,t=q('#pp_t').value,a=+q('#pp_v').value||0;if(f&&t&&t>=f&&a){const x={from:f,to:t,amt:a};q('#pp_info').textContent=`${ppDays(x)} days · about ${aed(ppMonthly(x))} a month · ${aed(r2(a/ppDays(x)))} a day`}else q('#pp_info').textContent=''};
+   d.addEventListener('input',info);info();
+   if(isNew){const m=q('#pp_m'),pay=q('#pp_pay');const sync=()=>{pay.style.display=m.value==='none'?'none':'';q('#pp_b').closest('.field').style.display=q('#pp_x').closest('.field').style.display=q('#pp_s').closest('.field').style.display=m.value==='post'?'':'none';
+      q('#pp_d').previousElementSibling.textContent=m.value==='move'?'Date of that expense':'Date paid'};m.onchange=sync;sync()}
+   const del=q('#pp_del');if(del)del.onclick=()=>confirmBox('Stop this prepayment?',`No more of it is released after ${mname(lastClosedME())}. The balance left (${aed(ppLeft(p,today()))}) stays in Prepayments 1150: post a journal if it was refunded or should be written off.`,'Remove',async()=>{await DB.doc('acc/pp').mergeSet({items:{[p.id]:{del:true,delTs:Date.now(),delBy:who()}}});toast('Removed')},true);
+   const go=q('#pp_go');if(go)go.onclick=async()=>{const o={name:q('#pp_n').value.trim(),acct:q('#pp_a').value,from:q('#pp_f').value,to:q('#pp_t').value,amt:r2(+q('#pp_v').value||0),ref:q('#pp_r').value.trim()};
+    if(!o.name||!o.from||!o.to||o.amt<=0){toast('Fill in what it is, the amount and the period.');return}if(o.to<o.from){toast('The end date is before the start date.');return}
+    if(daysBetween(o.from,o.to)>366*5){toast('Prepayments over 5 years: check the dates.');return}
+    try{const id=p.id||uid('pp');
+     if(isNew){o.mode=q('#pp_m').value;o.ts=Date.now();o.by=who();const pd=q('#pp_d').value;
+      if(o.mode!=='none'){if(!dateGuard(pd))return;
+       if(o.mode==='post'){const vb=q('#pp_x').value;const vat=vb?r2(o.amt*rate()/100):0;const sup=q('#pp_s').value.trim();
+         const e=await saveEntry({src:'out',date:pd,memo:'Paid in advance: '+o.name,ref:o.ref,payee:sup,lines:[{a:'1150',dr:o.amt,cr:0,vb,d:o.name},vat?{a:'1300',dr:vat,cr:0,vb:'P'}:null,payFromLine(q('#pp_b').value,r2(o.amt+vat),sup)].filter(Boolean)});o.jid=e.id;o.payDate=pd;if(vat&&!vatOn(pd))o.amt=r2(o.amt+vat)}
+       else{const e=await saveEntry({src:'man',date:pd,memo:'Moved to prepayments: '+o.name,ref:o.ref,lines:[{a:'1150',dr:o.amt,cr:0,d:o.name},{a:o.acct,dr:0,cr:o.amt,d:'Paid in advance, charged over '+dstr(o.from)+' – '+dstr(o.to)}]});o.jid=e.id;o.payDate=pd}}}
+     await DB.doc('acc/pp').mergeSet({items:{[id]:o}});closeModal();toast('Prepayment saved');setTimeout(autoPost,400)}catch(x){fail(x)}}})}
 
 /* ---------- AUDIT TRAIL ---------- */
 RENDER.audit=function(){const ev=[];manualEntries(true).forEach(e=>{ev.push({ts:e.ts,by:e.by,what:'Created',e});Object.values(e.hist||{}).forEach(h=>ev.push({ts:h.ts,by:h.by,what:h.what,e}));if(e.void)ev.push({ts:e.voidTs,by:e.voidBy,what:'Voided'+(e.voidWhy?': '+e.voidWhy:''),e})});
@@ -1052,7 +1198,7 @@ async function paySupForm(p,amt){const owed=Object.entries(partyBalances('2000',
 
 /* ---------- opening balances ---------- */
 function obForm(){const dt=addDays(A.set.start,-1);const ex=manualEntries().find(e=>e.src==='ob');if(ex){journalForm(ex);return}
-  const pre=[['1000','Cash in the till (opening float)'],['1005','Petty cash'],['1010','Bank balance'],['1200','Raw materials in stock (at cost)'],['1150','Rent paid in advance and deposits'],['1500','Kitchen equipment (cost)'],['1510','Furniture and fittings (cost)'],['1590','Accumulated depreciation (enter as credit)'],
+  const pre=[['1000','Cash in the till (opening float)'],['1005','Petty cash'],['1010','Bank balance'],['1200','Raw materials in stock (at cost)'],['1150','Rent and other costs paid in advance'],['1160','Refundable deposits (rent, DEWA)'],['1500','Kitchen equipment (cost)'],['1510','Furniture and fittings (cost)'],['1590','Accumulated depreciation (enter as credit)'],
    ['1100','Khata customers owe you'],['2000','You owe suppliers (credit)'],['2300','Owner has lent the business (credit)'],['2500','Gratuity provision (credit)'],['2110','VAT owed to FTA (credit)'],['3000','Share capital (credit)']];
   openModal(`<div class="dlg-h"><h2>Opening balances at ${dstr(dt)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
   <p class="small muted" style="margin:0">What the business had and owed the day before the books start. Take these from the last balance sheet from your accountant, or count them. Any difference goes to Opening balance equity (3900).</p>
@@ -1069,7 +1215,7 @@ function moreForms(){openModal(`<div class="dlg-h"><h2>New entry</h2><button cla
 /* ---------- actions ---------- */
 const lockMOf=v=>!v?'':v===monthEnd(v)?v.slice(0,7):addMonths(v.slice(0,7)+'-01',-1).slice(0,7);
 const ACT={
-  go:d=>go(d.v),more:()=>openModal(`<div class="dlg-h"><h2>Sections</h2><button class="btn ghost" data-close>Close</button></div><div class="dlg-b"><div class="grid3">${VIEWS.map(([k,l])=>`<button class="btn" style="justify-content:flex-start" data-a="go" data-v="${k}">${icon(k)} ${l}</button>`).join('')}${A.user?'<button class="btn" data-a="signOut">Sign out</button>':''}</div></div>`),
+  go:d=>go(d.v),navOpen:()=>document.querySelector('.app').classList.add('navopen'),navClose:()=>document.querySelector('.app').classList.remove('navopen'),more:()=>openModal(`<div class="dlg-h"><h2>Sections</h2><button class="btn ghost" data-close>Close</button></div><div class="dlg-b"><div class="grid3">${VIEWS.map(([k,l])=>`<button class="btn" style="justify-content:flex-start" data-a="go" data-v="${k}">${icon(k)} ${l}</button>`).join('')}${A.user?'<button class="btn" data-a="signOut">Sign out</button>':''}</div></div>`),
   signOut:()=>firebase.auth().signOut().then(()=>location.reload()),
   forgot:async()=>{const e=$('#lgE').value.trim();if(!e){toast('Type your email first.');return}try{await firebase.auth().sendPasswordResetEmail(e);toast('Reset link sent to '+e)}catch(x){toast(x.message)}},
   sync:()=>syncPos(A.set.start>addDays(today(),-62)?A.set.start:addDays(today(),-62),today()),
@@ -1110,12 +1256,14 @@ const ACT={
   empImport:async()=>{const have=new Set(empList(true).map(e=>e.name.toLowerCase()));const add={};Object.values(A.staff).forEach(s=>{if(!s||s.del||!s.name||have.has(s.name.toLowerCase()))return;add[uid('em')]={name:s.name,basic:+s.salary||0,allow:0,join:'',active:s.active!==false}});
     if(!Object.keys(add).length){toast('Everyone in the POS staff list is already here.');return}try{await DB.doc('acc/emp').mergeSet({items:add});toast(`Added ${Object.keys(add).length}. Now add each joining date and the basic / allowance split.`)}catch(x){fail(x)}},
   payRun:()=>payRunForm(),payPay:()=>payPayForm(),eosbPost:()=>eosbPost(),
+  autoAdj:d=>autoAdjust(d.v).catch(fail),ppNew:()=>ppForm(),ppEdit:d=>{const p=ppList().find(x=>x.id===d.id);if(p)ppForm(p)},
+  ppPrint:()=>{const t=today();printReport('Prepayments schedule','As at '+dstr(t),tblHtml(['Item','Charged to','From','To',{t:'Amount',r:1},{t:'Per month',r:1},{t:'Used',r:1},{t:'Balance',r:1}],ppList().map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(acct(p.acct).name)}</td><td>${dstr(p.from)}</td><td>${dstr(p.to)}</td><td class="r">${fmt(p.amt)}</td><td class="r">${fmt(ppMonthly(p))}</td><td class="r">${fmt(r2(+p.amt-ppLeft(p,t)))}</td><td class="r">${fmt(ppLeft(p,t))}</td></tr>`).concat([`<tr class="tot"><td colspan="7">Prepayments (1150) in the books</td><td class="r">${fmt(balAt('1150',t))}</td></tr>`])),{land:1})},
   wpsCsv:()=>{const M=UI.payM||addMonths(firstOfMonth(),-1).slice(0,7);const run=manualEntries().find(e=>e.src==='pay'&&e.ref===M);const rows=[['Employee','MOL / labour card','IBAN / WPS card','Basic','Allowances','Net salary','Month','Days']];
     empList().forEach(e=>{const net=run?r2(run.lines.filter(l=>l.a==='2020'&&l.p===ep(e)).reduce((s,l)=>s+l.cr,0)):r2((+e.basic||0)+(+e.allow||0));rows.push([e.name,e.mol||'',e.iban||'',e.basic||0,e.allow||0,net,M,30])});saveFile(`wps-salaries-${M}.csv`,csv(rows))},
   auditCsv:()=>{const rows=[['When','Who','What','Entry','Entry date','Amount']];manualEntries(true).forEach(e=>{rows.push([dtstr(e.ts),e.by,'Created',e.no,e.date,entryTotal(e)]);if(e.void)rows.push([dtstr(e.voidTs),e.voidBy,'Voided: '+(e.voidWhy||''),e.no,e.date,entryTotal(e)])});saveFile('audit-trail.csv',csv(rows))},
   setLock:async()=>{const v=$('#s_lock').value;try{await DB.doc('acc/set').mergeSet({lock:v,lockM:lockMOf(v)});toast(v?'Locked up to '+dstr(v):'Unlocked')}catch(x){fail(x)}},
   lockVat:async d=>{try{await DB.doc('acc/set').mergeSet({lock:d.v,lockM:lockMOf(d.v)});toast('Locked up to '+dstr(d.v))}catch(x){fail(x)}},
-  backup:()=>saveFile(`wahid-karak-books-${today()}.json`,JSON.stringify({app:'wahid-karak-accounts',v:1,at:new Date().toISOString(),set:A.set,coa:A.coa,journals:A.jm,posDays:A.pos,fa:A.fa,emp:A.emp,rec:A.rec,vat:A.vat,ct:A.ct},null,1))
+  backup:()=>saveFile(`wahid-karak-books-${today()}.json`,JSON.stringify({app:'wahid-karak-accounts',v:1,at:new Date().toISOString(),set:A.set,coa:A.coa,journals:A.jm,posDays:A.pos,fa:A.fa,emp:A.emp,pp:A.pp,rec:A.rec,vat:A.vat,ct:A.ct},null,1))
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const fn=ACT[el.dataset.a];if(fn){e.preventDefault();fn(el.dataset,el)}});
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(!k)return;UI[k]=e.target.value;const id=e.target.id,pos=e.target.selectionStart;
@@ -1130,15 +1278,15 @@ document.addEventListener('submit',async e=>{if(e.target.dataset.f!=='setCo')ret
   if(s.trn&&!/^\d{15}$/.test(s.trn)){toast('A TRN has 15 digits.');return}if(s.vatReg&&!s.trn){toast('Add the TRN from the VAT certificate.');return}try{await DB.doc('acc/set').mergeSet(s);toast('Company details saved')}catch(x){fail(x)}});
 
 /* ---------- data ---------- */
-let autoSynced=false;
-function quickSync(){if(!A.ready||!A.set.start||!canWrite()||A.sync.busy)return;if(Date.now()-(A.sync.last||0)<60000)return;const f=addDays(today(),-7);syncPos(f<A.set.start?A.set.start:f,today(),true)}
+let autoSynced=false,autoKick=false;
+function quickSync(){autoPost();if(!A.ready||!A.set.start||!canWrite()||A.sync.busy)return;if(Date.now()-(A.sync.last||0)<60000)return;const f=addDays(today(),-7);syncPos(f<A.set.start?A.set.start:f,today(),true)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)quickSync()});window.addEventListener('focus',quickSync);setInterval(quickSync,180000);
 function subscribe(){const err=e=>{console.warn(e);if(e&&e.code==='permission-denied'){A.auth='denied';paint()}};
   const done=k=>{A.loaded[k]=1;if(!A.ready&&['set','j','pos'].every(x=>A.loaded[x])){A.ready=true;
       const ls=lsGet('wk_acc_sync',null);if(ls){A.sync.last=ls.last;A.sync.changedLocked=ls.changed||[]}}
-    bump();schedule();if(A.ready&&!autoSynced&&A.set.start&&canWrite()){autoSynced=true;setTimeout(()=>syncPos(A.set.start>addDays(today(),-62)?A.set.start:addDays(today(),-62),today(),true),300)}};
+    bump();schedule();if(autoLoaded()&&!autoKick){autoKick=true;setTimeout(autoPost,1200)}if(A.ready&&!autoSynced&&A.set.start&&canWrite()){autoSynced=true;setTimeout(()=>syncPos(A.set.start>addDays(today(),-62)?A.set.start:addDays(today(),-62),today(),true),300)}};
   DB.doc('acc/set').onSnapshot(s=>{A.set=Object.assign(clone(SET_DEF),{trn:A.posSet.trn||''},s.data()||{});done('set')},err);
-  ['coa','fa','emp','rec','vat','ct'].forEach(k=>DB.doc('acc/'+k).onSnapshot(s=>{A[k]=s.data()||{};done(k)},err));
+  ['coa','fa','emp','pp','rec','vat','ct'].forEach(k=>DB.doc('acc/'+k).onSnapshot(s=>{A[k]=s.data()||{};done(k)},err));
   DB.collection('accj').onSnapshot(q=>{const m={};q.docs.forEach(d=>{const o=(d.data()||{}).o||{};for(const id in o)if(o[id]&&o[id].lines)m[id]=Object.assign({id},o[id])});A.jm=m;done('j')},err);
   DB.collection('accpos').onSnapshot(q=>{const m={};q.docs.forEach(d=>{const x=d.data();if(x&&x.date)m[x.date]=x});A.pos=m;done('pos')},err);
   DB.doc('cfg/settings').onSnapshot(s=>{A.posSet=s.data()||{};done('ps')},()=>{});
