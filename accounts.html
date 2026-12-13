@@ -196,6 +196,17 @@ td.ind{padding-left:26px}
   #printArea tr.hd td{font-weight:700;border-bottom:0;padding-top:8pt;text-transform:uppercase;font-size:8pt;letter-spacing:.05em;color:#3A1E5C}
   #printArea td.ind{padding-left:14pt}
   #printArea .pf{margin-top:14pt;font-size:8pt;color:#444;display:flex;justify-content:space-between;gap:20pt}
+  #printArea .vg{display:grid;grid-template-columns:2fr 1fr 1fr;border:1pt solid #3A1E5C;border-radius:4pt;margin-bottom:8pt}
+  #printArea .vg>div{padding:5pt 7pt;border-right:.5pt solid #ccc;border-bottom:.5pt solid #ccc}#printArea .vg>div:nth-child(3n){border-right:0}#printArea .vg>div:nth-child(n+4){border-bottom:0}
+  #printArea .vg span,#printArea .vamt span,#printArea .vdet>span{display:block;font-size:7pt;text-transform:uppercase;letter-spacing:.06em;color:#7a5716;font-weight:700}
+  #printArea .vg b{font-size:10.5pt}#printArea .vg small{display:block;font-size:8pt;color:#444}
+  #printArea .vamt{display:flex;gap:10pt;align-items:stretch;margin-bottom:8pt}#printArea .vamt>div{border:1pt solid #3A1E5C;border-radius:4pt;padding:6pt 8pt}
+  #printArea .vamt b{font-size:16pt;color:#fff;background:#3A1E5C;display:block;padding:2pt 6pt;border-radius:3pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;white-space:nowrap}
+  #printArea .vamt .w{flex:1;font-weight:700;font-size:10pt}
+  #printArea .vdet{border:1pt solid #ccc;border-radius:4pt;padding:6pt 8pt;min-height:46pt;margin-bottom:8pt;font-size:10pt}
+  #printArea .vt{margin:6pt 0}#printArea .vt td{border-bottom:.4pt solid #ccc}
+  #printArea .sect2{font-size:7.5pt;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:#7a5716;margin:10pt 0 3pt}
+  #printArea .vsig{display:flex;gap:16pt;margin-top:34pt}#printArea .vsig div{flex:1;border-top:.8pt solid #000;padding-top:3pt;font-size:8.5pt}#printArea .vsig b{display:block}
   #printArea .sig{margin-top:30pt;display:flex;gap:40pt}#printArea .sig div{flex:1;border-top:.6pt solid #000;padding-top:3pt;font-size:8.5pt}
 }
 </style>
@@ -622,10 +633,44 @@ function viewEntry(id){const e=entryById(id);if(!e)return;const c=checkLines(e.l
    ${e.docs&&e.docs.length?`<details><summary class="small"><b>Supplier bills and expenses in this day (${e.docs.length})</b></summary><div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Supplier / note</th><th>TRN</th><th>Invoice</th><th class="r">Net</th><th class="r">VAT</th></tr></thead><tbody>${e.docs.map(d=>`<tr><td>${d.k==='pur'?'Purchase':'Expense'}</td><td>${esc(d.sup||d.cat||'')}${d.note?` <span class="muted small">${esc(d.note)}</span>`:''}</td><td class="small">${esc(d.trn||'')}</td><td class="small">${esc(d.inv||'')}</td><td class="r">${fmt(d.net)}</td><td class="r">${fmt(d.vat)}</td></tr>`).join('')}</tbody></table></div></details>`:''}
    <div class="small muted">${e.src==='pos'?`Posted automatically from the POS${e.ts?' on '+dtstr(e.ts):''}. To change it, correct the sale, expense or purchase in the POS, then tap Update from POS.`:`Entered by ${esc(e.by||'')} on ${dtstr(e.ts)}`}${e.hist?Object.values(e.hist).map(h=>`<br>${esc(h.what)} by ${esc(h.by)} on ${dtstr(h.ts)}`).join(''):''}${e.void?`<br><b>Voided by ${esc(e.voidBy||'')} on ${dtstr(e.voidTs)}</b>${e.voidWhy?': '+esc(e.voidWhy):''}`:''}</div>
    ${e.att?`<a class="btn sm" href="${esc(e.att)}" target="_blank" rel="noopener">Open attached document</a>`:''}</div>
-   <div class="dlg-f"><button class="btn" data-a="printEntry" data-id="${esc(e.id)}">Print voucher</button>${e.src!=='pos'&&!e.void&&canWrite()&&!isLocked(e.date)?`<button class="btn danger" data-a="voidEntry" data-id="${esc(e.id)}">Void</button>${['man','ob','out','in','xfer'].includes(e.src)?`<button class="btn pri" data-a="editEntry" data-id="${esc(e.id)}">Edit</button>`:''}`:''}${isLocked(e.date)?'<span class="small muted">Locked period</span>':''}</div>`,null,true)}
+   <div class="dlg-f">${voucherKind(e)&&!e.void&&canWrite()&&!isLocked(e.date)?`<button class="btn" data-a="vDetails" data-id="${esc(e.id)}">Voucher details</button>`:''}<button class="btn" data-a="printEntry" data-id="${esc(e.id)}">Print ${voucherKind(e)==='pay'?'payment voucher':voucherKind(e)==='rec'?'receipt voucher':'voucher'}</button>${e.src!=='pos'&&!e.void&&canWrite()&&!isLocked(e.date)?`<button class="btn danger" data-a="voidEntry" data-id="${esc(e.id)}">Void</button>${['man','ob','out','in','xfer'].includes(e.src)?`<button class="btn pri" data-a="editEntry" data-id="${esc(e.id)}">Edit</button>`:''}`:''}${isLocked(e.date)?'<span class="small muted">Locked period</span>':''}</div>`,null,true)}
 const VB_N={S:'standard sale',Z:'zero-rated sale',E:'exempt sale',P:'standard purchase',R:'reverse charge'};
 function printEntry(e){const c=checkLines(e.lines);printReport(SRC_N[e.src]==='Journal'?'Journal voucher':(SRC_N[e.src]||'Voucher'),`${e.no} · ${dstr(e.date)}`,
   `<p><b>${esc(e.memo||'')}</b>${e.ref?'<br>Reference: '+esc(e.ref):''}</p>`+tblHtml(['Account','Name / detail',{t:'Debit',r:1},{t:'Credit',r:1}],e.lines.map(l=>`<tr><td>${esc(l.a)} ${esc(acct(l.a).name)}</td><td>${esc(partyName(l.p))} ${esc(l.d||'')}</td><td class="r">${l.dr?fmt(l.dr):''}</td><td class="r">${l.cr?fmt(l.cr):''}</td></tr>`).concat([`<tr class="tot"><td colspan="2">Total</td><td class="r">${fmt(c.dr)}</td><td class="r">${fmt(c.cr)}</td></tr>`]))+`<p style="font-size:8.5pt">Entered by ${esc(e.by||'POS')} ${e.ts?dtstr(e.ts):''}</p>`,{sig:1})}
+
+/* ---------- PAYMENT / RECEIPT VOUCHERS ---------- */
+function inWords(n){n=r2(Math.abs(n));const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],t=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const h=x=>{let s='';if(x>=100){s+=a[Math.floor(x/100)]+' Hundred';x%=100;if(x)s+=' and '}if(x>=20){s+=t[Math.floor(x/10)];if(x%10)s+='-'+a[x%10]}else if(x)s+=a[x];return s};
+  const w=x=>{if(!x)return 'Zero';let s='';for(const [v,l] of [[1e9,'Billion'],[1e6,'Million'],[1e3,'Thousand']])if(x>=v){s+=h(Math.floor(x/v))+' '+l+' ';x%=v}if(x)s+=h(x);return s.trim()};
+  const d=Math.floor(n),f=Math.round((n-d)*100);return 'UAE Dirhams '+w(d)+(f?' and '+w(f)+' Fils':'')+' Only'}
+const PM_N={bank:'Bank transfer',cheque:'Cheque',card:'Card',cash:'Cash',cashout:'Cash paid by the owner',transfer:'Bank transfer'};
+function voucherKind(e){if(!e||e.src==='pos')return '';const mc=e.lines.filter(l=>acct(l.a).money||acct(l.a).g==='cash'||l.a==='2300');
+  const out=r2(mc.reduce((s,l)=>s+(+l.cr||0)-(+l.dr||0),0));if(['xfer','card','plat'].includes(e.src))return '';if(out>0.004)return 'pay';if(out<-0.004)return 'rec';return ''}
+function printVoucher(e){const k=voucherKind(e);if(!k){printEntry(e);return}const pay=k==='pay';
+  const money=e.lines.filter(l=>acct(l.a).money||acct(l.a).g==='cash'||l.a==='2300');const amt=Math.abs(r2(money.reduce((s,l)=>s+(+l.cr||0)-(+l.dr||0),0)));
+  const pl=e.lines.find(l=>l.p&&['2000','1100','2020','1110','1120'].includes(l.a));const party=pl?pl.p:'';const who2=e.payee||(party?partyName(party):'')||(e.lines.find(l=>l.d&&!acct(l.a).money)||{}).d||'';
+  const from=money.map(l=>acct(l.a).name).filter((v,i,a)=>a.indexOf(v)===i).join(', ');const c=checkLines(e.lines);
+  let pos='';if(party&&pl.a==='2000'){let before=0;for(const x of entries()){if(x.id===e.id)continue;if(x.date<e.date||(x.date===e.date&&(x.ts||0)<(e.ts||0)))for(const l of x.lines)if(l.a==='2000'&&l.p===party)before=r2(before-lineAmt(l))}
+    const after=r2(before-e.lines.filter(l=>l.a==='2000'&&l.p===party).reduce((s,l)=>s+lineAmt(l),0));
+    const st=v=>Math.abs(v)<0.005?'Settled':v>0?'We owe '+aed(v):'Advance with supplier '+aed(-v);
+    pos=`<table class="vt"><tr><td>Position before this payment</td><td class="r">${st(before)}</td></tr><tr><td><b>Position after this payment</b></td><td class="r"><b>${st(after)}</b></td></tr></table>`}
+  const bills=(e.bills||[]).length?tblHtml(['Bill date','Supplier invoice',{t:'Amount',r:1}],e.bills.map(b=>`<tr><td>${dstr(b.date)}</td><td>${esc(b.inv||'—')}</td><td class="r">${fmt(b.total)}</td></tr>`)):'';
+  const cashLike=['cash','cashout','cheque'].includes(e.method)||money.some(l=>['1000','1005'].includes(l.a));
+  const body=`<div class="vg">
+   <div><span>${pay?'Paid to':'Received from'}</span><b>${esc(who2||'—')}</b>${e.trn?`<small>TRN ${esc(e.trn)}</small>`:''}</div>
+   <div><span>Voucher no.</span><b>${esc(e.no||'—')}</b></div><div><span>Date</span><b>${dstr(e.date)}</b></div>
+   <div><span>${pay?'Paid from':'Received into'}</span><b>${esc(from)}</b></div><div><span>Method</span><b>${esc(PM_N[e.method]||(money.some(l=>l.a==='2300')?'Paid by the owner':money.some(l=>['1000','1005'].includes(l.a))?'Cash':money.some(l=>l.a==='1010')?'Bank':'—'))}</b></div>
+   <div><span>${e.method==='cheque'?'Cheque no.':'Reference'}</span><b>${esc(e.ref||'—')}</b>${e.chqDate?`<small>Cheque date ${dstr(e.chqDate)}</small>`:''}</div></div>
+   <div class="vamt"><div><span>Amount</span><b>AED ${fmt(amt)}</b></div><div class="w"><span>Amount in words</span>${inWords(amt)}</div></div>
+   <div class="vdet"><span>${pay?'Being payment for':'Being receipt for'}</span>${esc(e.memo||'')}${e.det?`<div style="white-space:pre-wrap;margin-top:3pt">${esc(e.det)}</div>`:''}</div>
+   ${e.kind==='advance'?'<p style="font-size:9pt;margin:4pt 0"><b>Advance payment</b>, to be adjusted against the supplier\'s final tax invoice.</p>':''}
+   ${bills}${pos}
+   <div class="sect2">Accounting entry</div>${tblHtml(['Account','Detail',{t:'Debit',r:1},{t:'Credit',r:1}],e.lines.map(l=>`<tr><td>${esc(l.a)} ${esc(acct(l.a).name)}</td><td>${esc(partyName(l.p))} ${esc(l.d||'')}</td><td class="r">${l.dr?fmt(l.dr):''}</td><td class="r">${l.cr?fmt(l.cr):''}</td></tr>`).concat([`<tr class="tot"><td colspan="2">Total</td><td class="r">${fmt(c.dr)}</td><td class="r">${fmt(c.cr)}</td></tr>`]))}
+   <div class="vsig"><div><b>Prepared by</b>${esc(e.by||who())}<br>${dtstr(e.ts||Date.now())}</div><div><b>Approved by</b>&nbsp;<br>&nbsp;</div>
+    <div><b>${pay?'Received by':'Paid by'}</b>${esc(e.recvBy||'')}&nbsp;<br>${cashLike?'Signature · Emirates ID / mobile':'Signature'}</div></div>
+   ${e.void?'<p style="color:#b42318;font-weight:800;font-size:14pt;text-align:center;margin-top:10pt">VOID</p>':''}
+   <p style="font-size:7.5pt;color:#555;margin-top:10pt">Computer-generated ${pay?'payment':'receipt'} voucher. ${pay&&cashLike?'For cash and cheque payments the receiver signs above.':''} Keep with the supplier invoice or receipt for at least 5 years (UAE VAT and Corporate Tax record-keeping).</p>`;
+  printReport(pay?'Payment voucher':'Receipt voucher',e.no+' · '+dstr(e.date),body)}
 
 /* ---------- POS DAYS ---------- */
 RENDER.pos=function(){const list=Object.values(A.pos).sort((a,b)=>b.date.localeCompare(a.date));const ch=A.sync.changedLocked;
@@ -733,11 +778,11 @@ RENDER.parties=function(){const t=today();const [k,l,a,sign]=PTABS.find(x=>x[0]=
   <p class="small muted" style="margin:0">${k==='c'?'Khata sales and payments come from the POS. Ageing uses first-in, first-out: payments clear the oldest bills first.':k==='s'?'Supplier bills and payments come from Materials → Purchases in the POS, plus bills on credit and advances entered here. A negative total is an advance you paid: the supplier owes you goods or work.':k==='x'?'Platform sales are owed to you until the platform pays out. Record each payout with its commission so the balance clears.':'Cash shortages from delivery staff and staff advances.'}</p></div>`};
 function partyLedger(a,p){const rows=[];let bal=0;const sign=a==='2000'?-1:1;
   for(const e of entries())for(const l of e.lines)if(l.a===a&&l.p===p){bal=r2(bal+lineAmt(l)*sign);rows.push({e,l,bal})}
-  const html=rows.map(({e,l,bal})=>`<tr><td class="num">${dstr(e.date)}</td><td class="small">${esc(e.no)}</td><td class="small">${esc(e.memo||'')}</td><td class="r">${(sign>0?l.dr:l.cr)?fmt(sign>0?l.dr:l.cr):''}</td><td class="r">${(sign>0?l.cr:l.dr)?fmt(sign>0?l.cr:l.dr):''}</td><td class="r">${fmt(bal)}</td></tr>`).join('');
+  const html=rows.map(({e,l,bal})=>`<tr class="click" data-a="viewEntry" data-id="${esc(e.id)}"><td class="num">${dstr(e.date)}</td><td class="small">${esc(e.no)}</td><td class="small">${esc(e.memo||'')}</td><td class="r">${(sign>0?l.dr:l.cr)?fmt(sign>0?l.dr:l.cr):''}</td><td class="r">${(sign>0?l.cr:l.dr)?fmt(sign>0?l.cr:l.dr):''}</td><td class="r">${fmt(bal)}</td></tr>`).join('');
   openModal(`<div class="dlg-h"><div><h2>${esc(partyName(p))}</h2><div class="small muted">${esc(acct(a).name)}</div></div><button class="btn ghost" data-close>Close</button></div><div class="dlg-b"><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>No.</th><th>Details</th><th class="r">${sign>0?'Charged':'Billed'}</th><th class="r">${sign>0?'Received':'Paid'}</th><th class="r">Balance</th></tr></thead><tbody>${html}</tbody></table></div></div>
-   <div class="dlg-f"><button class="btn" id="plPrint">Print statement</button>${a==='2000'&&canWrite()?`<button class="btn pri" id="plPay">Pay</button>`:''}</div>`,d=>{
+   <div class="dlg-f"><button class="btn" id="plPrint">Print statement</button>${a==='2000'&&canWrite()?`<button class="btn pri" id="plPay">${rows.length&&rows[rows.length-1].bal<0?'Pay more advance':'Pay'}</button>`:''}</div>`,d=>{
    d.querySelector('#plPrint').onclick=()=>printReport('Statement of account',partyName(p),tblHtml(['Date','No.','Details',{t:sign>0?'Charged':'Billed',r:1},{t:sign>0?'Received':'Paid',r:1},{t:'Balance',r:1}],[html]));
-   const pb=d.querySelector('#plPay');if(pb)pb.onclick=()=>paySupForm(p,bal)},true)}
+   const pb=d.querySelector('#plPay');if(pb)pb.onclick=()=>paySupForm(p,bal>0?bal:0)},true)}
 
 /* ---------- BANK AND CASH ---------- */
 RENDER.bank=function(){const t=today();const acs=moneyAccts().concat([acct('1020'),acct('1030'),acct('1040')]);const a=acct(UI.bankA);const rec=A.rec[a.code]||{};const st=rec.st||{date:t,bal:''};const cl=rec.c||{};
@@ -1108,7 +1153,8 @@ function outForm(){openModal(`<div class="dlg-h"><h2>Money out / supplier bill</
    <label class="field"><span class="lbl">Paid from</span><select id="o_f">${payFromOpts('1010')}</select></label></div>
   <label class="field"><span class="lbl">Description</span><input id="o_m" placeholder="e.g. Shop rent Q4, cheque 000123"></label>
   <label class="field"><span class="lbl">Link to document (optional)</span><input id="o_att" placeholder="Photo of the invoice in Google Drive"></label>
-  <div class="tl small" id="o_sum"></div>${payeeList()}</div><div class="dlg-f"><button class="btn pri" id="o_go">Save</button></div>`,d=>{
+  <label class="field"><span class="lbl">Received by (name, optional)</span><input id="o_rb"></label>
+  <div class="tl small" id="o_sum"></div>${payeeList()}<label class="row small"><input type="checkbox" id="o_pr"> Print the payment voucher after saving</label></div><div class="dlg-f"><button class="btn pri" id="o_go">Save</button></div>`,d=>{
   const build=()=>{const A0=r2(+d.querySelector('#o_amt').value||0);const v=d.querySelector('#o_v').value;const a=d.querySelector('#o_a').value;const payee=d.querySelector('#o_p').value.trim();const pf=d.querySelector('#o_f').value;
     if(v==='P'){const vat=r2(A0*rate()/(100+rate()));return{vat,net:r2(A0-vat),lines:[{a,dr:r2(A0-vat),cr:0,vb:'P'},{a:'1300',dr:vat,cr:0,vb:'P'},payFromLine(pf,A0,payee)]}}
     if(v==='R'){const vat=r2(A0*rate()/100);return{vat,net:A0,lines:[{a,dr:A0,cr:0,vb:'R'},{a:'1300',dr:vat,cr:0,vb:'R'},{a:'2100',dr:0,cr:vat,vb:'R'},payFromLine(pf,A0,payee)]}}
@@ -1118,7 +1164,7 @@ function outForm(){openModal(`<div class="dlg-h"><h2>Money out / supplier bill</
   d.querySelector('#o_go').onclick=async()=>{const b=build();const dt=d.querySelector('#o_d').value;if(!dateGuard(dt))return;if(!(b.net>0)){toast('Enter the amount.');return}
     if(d.querySelector('#o_v').value==='P'&&!d.querySelector('#o_t').value.trim()&&!d.dataset.warned){d.dataset.warned=1;toast('No supplier TRN: VAT is only recoverable with a valid tax invoice. Tap Save again to keep it.');return}
     const payee=d.querySelector('#o_p').value.trim();const pc=partyCode(payee);b.lines.forEach(l=>{if(!l.p&&pc&&l.a!=='1300'&&l.a!=='2100')l.d=payee});
-    try{await saveEntry({src:'out',date:dt,memo:d.querySelector('#o_m').value.trim()||('Payment to '+(payee||'supplier')),ref:d.querySelector('#o_r').value.trim(),payee,trn:d.querySelector('#o_t').value.trim(),att:d.querySelector('#o_att').value.trim(),lines:b.lines});closeModal();toast('Saved')}catch(x){fail(x)}}})}
+    try{await saveEntry({src:'out',date:dt,memo:d.querySelector('#o_m').value.trim()||('Payment to '+(payee||'supplier')),ref:d.querySelector('#o_r').value.trim(),payee,trn:d.querySelector('#o_t').value.trim(),att:d.querySelector('#o_att').value.trim(),recvBy:d.querySelector('#o_rb').value.trim(),lines:b.lines}).then(e=>{const pr=d.querySelector('#o_pr').checked;closeModal();toast('Saved');if(pr)printVoucher(e)})}catch(x){fail(x)}}})}
 
 /* ---------- money in ---------- */
 function inForm(){openModal(`<div class="dlg-h"><h2>Money in</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
@@ -1179,25 +1225,36 @@ async function paySupForm(p,amt){const owed=Object.entries(partyBalances('2000',
   function bal0(k){return -(allB[k]||0)}const bal=k=>-((owed.find(x=>x[0]===k)||[0,0])[1]);
   openModal(`<div class="dlg-h"><h2>Pay a supplier</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
   <div class="fgrid"><label class="field"><span class="lbl">Supplier</span><select id="sp_p">${list.map(k=>`<option value="${esc(k)}" ${k===p?'selected':''}>${esc(partyName(k))}${bal0(k)>0.004?' · owed '+fmt(bal0(k)):bal0(k)<-0.004?' · advance '+fmt(-bal0(k)):''}</option>`).join('')}<option value="_new">+ Another supplier (type the name)</option></select><input id="sp_n" list="dlPayees" placeholder="Supplier name, e.g. Gulf Gas LLC" style="display:none;margin-top:6px">${payeeList()}</label><label class="field"><span class="lbl">Date paid</span><input id="sp_d" type="date" value="${today()}" max="${today()}"></label>
-   <label class="field"><span class="lbl">Paid by</span><select id="sp_m">${Object.entries(POS_PM).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label><label class="field"><span class="lbl">Cheque / transfer ref.</span><input id="sp_r"></label></div>
-  <div id="sp_body"></div></div><div class="dlg-f"><button class="btn pri" id="sp_go">Save payment</button></div>`,d=>{
+   <label class="field"><span class="lbl">Paid by</span><select id="sp_m">${Object.entries(POS_PM).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label><label class="field"><span class="lbl">Cheque no. / transfer ref.</span><input id="sp_r"></label><label class="field" id="sp_cdw" style="display:none"><span class="lbl">Cheque date</span><input id="sp_cd" type="date"></label></div>
+  <div id="sp_body"></div>
+  <div class="fgrid"><label class="field" style="grid-column:1/-1"><span class="lbl">Being payment for (printed on the voucher)</span><input id="sp_memo" placeholder="e.g. 50% advance for gas pipeline and equipment installation, quotation Q-2211"></label>
+   <label class="field" style="grid-column:1/-1"><span class="lbl">More details (optional)</span><textarea id="sp_det" rows="3" placeholder="Scope of work, delivery terms, balance due on completion…"></textarea></label>
+   <label class="field"><span class="lbl">Supplier invoice / quotation no.</span><input id="sp_inv"></label><label class="field"><span class="lbl">Supplier TRN</span><input id="sp_trn" inputmode="numeric"></label>
+   <label class="field"><span class="lbl">Received by (name)</span><input id="sp_rb" placeholder="Person who collected the cheque or cash"></label><label class="field"><span class="lbl">Link to document</span><input id="sp_att" placeholder="Invoice or quotation in Google Drive"></label></div>
+  <label class="row small"><input type="checkbox" id="sp_pr" checked> Print the payment voucher after saving</label></div><div class="dlg-f"><button class="btn pri" id="sp_go">Save payment</button></div>`,d=>{
   const pick=()=>{const k=d.querySelector('#sp_p').value;d.querySelector('#sp_n').style.display=k==='_new'?'':'none';const bills=pos.filter(x=>'s:'+x.sup===k).sort((a,b)=>a.date.localeCompare(b.date));const posT=r2(bills.reduce((s,x)=>s+(+x.total||0),0));const other=r2(bal(k)-posT);
     const prev=manualEntries().filter(e=>e.src==='supp'&&e.lines.some(l=>l.a==='2000'&&l.p===k));const prevT=r2(prev.reduce((s,e)=>s+e.lines.filter(l=>l.a==='2000'&&l.p===k).reduce((x,l)=>x+l.dr,0),0));
     d.querySelector('#sp_body').innerHTML=(bills.length?`<h3 style="margin:4px 0 0">Unpaid bills from the POS</h3><p class="small muted" style="margin:0">Ticked bills are marked <b>paid</b> in POS Materials → Purchases too.</p>
      <table><tbody>${bills.map((x,i)=>`<tr><td><label class="row"><input type="checkbox" data-pb="${i}" checked> ${dstr(x.date)}${x.inv?' · inv '+esc(x.inv):''}</label></td><td class="r">${fmt(x.total)}</td></tr>`).join('')}<tr class="sub"><td>Paying now</td><td class="r" id="sp_t"></td></tr></tbody></table>`:'')+
      (prev.length&&bills.length?`<div class="alert bad"><div class="grow small">${prev.length} earlier payment${prev.length>1?'s':''} to ${esc(partyName(k))} (${aed(prevT)}) ${prev.length>1?'were':'was'} saved only in Accounts. If ${prev.length>1?'they':'it'} paid these POS bills, void ${prev.length>1?'them':'it'} in Transactions first, or the payment counts twice.</div></div>`:'')+
-     (!bills.length&&!(other>0.004)?`<div class="alert info"><div class="grow small">Nothing is owed to this supplier, so this is recorded as an <b>advance</b>. It shows in their ledger and is cleared when their invoice is entered (Money out or Fixed asset with "On credit – pay later" and the same supplier name).</div></div>`:'')+
-     (other>0.004||!bills.length?`<label class="field"><span class="lbl">${bills.length?'Other amount (bills entered here in Accounts)':other>0.004?'Amount':'Advance amount'}</span><input id="sp_a" type="number" step="0.01" value="${bills.length?'':(amt||Math.max(0,other)||'')}"></label>`:'');
+     (!bills.length&&!(other>0.004)?`<div class="alert info"><div class="grow small">${bal0(k)<-0.004?`${esc(partyName(k))} already holds an advance of <b>${aed(-bal0(k))}</b>. This payment adds to it.`:'Nothing is owed to this supplier, so this is recorded as an <b>advance</b>.'} It shows in their ledger and is cleared when their invoice is entered (Money out or Fixed asset with "On credit – pay later" and the same supplier name).</div></div>`:'')+
+     (other>0.004||!bills.length?`<label class="field"><span class="lbl">${bills.length?'Other amount (bills entered here in Accounts)':other>0.004?'Amount':'Advance amount'}</span><input id="sp_a" type="number" step="0.01" value="${bills.length?'':((amt>0?amt:0)||Math.max(0,other)||'')}"></label>`:'');
     const tot=()=>{const t=r2([...d.querySelectorAll('[data-pb]')].filter(c=>c.checked).reduce((s,c)=>s+(+bills[+c.dataset.pb].total||0),0));const el=d.querySelector('#sp_t');if(el)el.textContent=fmt(t);return t};
     d.querySelectorAll('[data-pb]').forEach(c=>c.onchange=tot);tot();d._bills=bills;d._tot=tot};
-  d.querySelector('#sp_p').onchange=pick;pick();
+  d.querySelector('#sp_p').onchange=pick;pick();const mch=()=>{d.querySelector('#sp_cdw').style.display=d.querySelector('#sp_m').value==='cheque'?'':'none'};d.querySelector('#sp_m').onchange=mch;mch();
   d.querySelector('#sp_go').onclick=async()=>{const dt=d.querySelector('#sp_d').value;if(!dateGuard(dt))return;if(dt>today()){toast('The payment date cannot be in the future.');return}
     let k=d.querySelector('#sp_p').value;if(k==='_new'){const nm=d.querySelector('#sp_n').value.trim();if(!nm){toast('Type the supplier name.');return}k=partyCode(nm);if(k.startsWith('c:')||k.startsWith('e:')||k.startsWith('x:'))k='n:'+nm}const m=d.querySelector('#sp_m').value,ref=d.querySelector('#sp_r').value.trim();const sel=(d._bills||[]).filter((x,i)=>{const c=d.querySelector(`[data-pb="${i}"]`);return c&&c.checked});
     const oa=d.querySelector('#sp_a')?r2(+d.querySelector('#sp_a').value||0):0;if(!sel.length&&oa<=0){toast('Tick a bill or enter an amount.');return}
     const b=d.querySelector('#sp_go');b.disabled=true;
     try{const ts=Date.now();for(const x of sel){await DB.doc('pur/'+x._doc).mergeSet({o:{[x.id]:{paid:true,method:m==='cashout'?'cash':m,drawer:m==='cash',payDate:dt,payTs:ts,payRef:ref,edits:{[uid('e')]:{ts,by:'Accounts · '+who(),from:'Unpaid',to:'Paid · '+POS_PM[m]+' · '+dstr(dt)+(ref?' · ref '+ref:'')}}}}})}
-      if(oa>0){const acc={bank:'1010',cheque:'1010',card:'1010',cash:'1000',cashout:'2300'}[m];await saveEntry({src:'supp',date:dt,ref,memo:(bal0(k)>0.004||(d._bills||[]).length?'Paid ':'Advance paid to ')+partyName(k),lines:[{a:'2000',dr:oa,cr:0,p:k},{a:acc,dr:0,cr:oa}]})}
-      closeModal();toast(sel.length?`${sel.length} POS bill${sel.length>1?'s':''} marked paid`+(oa>0?' and '+aed(oa)+' paid':''):'Payment saved');if(sel.length)syncPos(dt,dt,true)}
+      const q=x=>d.querySelector(x).value.trim();const adv=!(bal0(k)>0.004)&&!sel.length;const memo=q('#sp_memo')||((adv?'Advance paid to ':'Paid ')+partyName(k));
+      const extra={method:m,chqDate:m==='cheque'?d.querySelector('#sp_cd').value:'',det:q('#sp_det'),recvBy:q('#sp_rb'),trn:q('#sp_trn'),att:q('#sp_att'),payee:partyName(k),kind:adv?'advance':'payment',inv:q('#sp_inv'),bills:sel.map(x=>({date:x.date,inv:x.inv||'',total:r2(+x.total||0)}))};
+      let saved=null;
+      if(oa>0){const acc={bank:'1010',cheque:'1010',card:'1010',cash:'1000',cashout:'2300'}[m];saved=await saveEntry(Object.assign({src:'supp',date:dt,ref:ref||q('#sp_inv'),memo,lines:[{a:'2000',dr:oa,cr:0,p:k},{a:acc,dr:0,cr:oa}]},extra))}
+      const doPrint=d.querySelector('#sp_pr').checked;
+      closeModal();if(doPrint){const tot=r2(sel.reduce((s,x)=>s+(+x.total||0),0));const v=saved||{no:'',date:dt,ts:Date.now(),by:who(),ref,memo,lines:[]};
+        if(!saved||sel.length){const acc={bank:'1010',cheque:'1010',card:'1010',cash:'1000',cashout:'2300'}[m];v.lines=[{a:'2000',dr:r2(tot+oa),cr:0,p:k,d:sel.length?'POS bills '+sel.map(x=>x.inv||dstr(x.date)).join(', '):''},{a:acc,dr:0,cr:r2(tot+oa)}];v.no=saved?saved.no:'POS bills';}
+        printVoucher(Object.assign({},extra,v,{id:saved?saved.id:'tmp'}))}toast(sel.length?`${sel.length} POS bill${sel.length>1?'s':''} marked paid`+(oa>0?' and '+aed(oa)+' paid':''):'Payment saved');if(sel.length)syncPos(dt,dt,true)}
     catch(x){b.disabled=false;fail(x)}}})}
 
 /* ---------- opening balances ---------- */
@@ -1225,8 +1282,19 @@ const ACT={
   sync:()=>syncPos(A.set.start>addDays(today(),-62)?A.set.start:addDays(today(),-62),today()),
   resync:()=>{const f=$('#rsFrom').value||A.set.start;syncPos(f,today())},
   rp:d=>{UI.rp=d.v;const r=rangeFor(d.v);if(d.v==='custom'&&!UI.rFrom){UI.rFrom=r.from;UI.rTo=r.to}paint()},rep:d=>{UI.rep=d.v;paint()},
-  viewEntry:d=>viewEntry(d.id),printEntry:d=>{const e=entryById(d.id);if(e)printEntry(e)},
+  viewEntry:d=>viewEntry(d.id),printEntry:d=>{const e=entryById(d.id);if(e)printVoucher(e)},
   voidEntry:d=>{const e=entryById(d.id);if(!e)return;openModal(`<div class="dlg-h"><h2>Void ${esc(e.no)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b"><p style="margin:0">The entry stays in the audit trail but no longer counts in any balance.</p><label class="field"><span class="lbl">Reason</span><input id="vw" placeholder="e.g. entered twice"></label></div><div class="dlg-f"><button class="btn danger" id="vgo">Void entry</button></div>`,dd=>{dd.querySelector('#vgo').onclick=async()=>{const w=dd.querySelector('#vw').value.trim();if(!w){toast('Give a reason.');return}try{await voidEntry(e,w);closeModal();toast('Entry voided')}catch(x){fail(x)}}})},
+  vDetails:d=>{const e=entryById(d.id);if(!e)return;openModal(`<div class="dlg-h"><h2>Voucher details · ${esc(e.no)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
+    <p class="small muted" style="margin:0">Details printed on the voucher. Amounts and accounts stay as they are.</p>
+    <label class="field"><span class="lbl">Being payment for</span><input id="vd_m" value="${esc(e.memo||'')}"></label><label class="field"><span class="lbl">More details</span><textarea id="vd_d" rows="4">${esc(e.det||'')}</textarea></label>
+    <div class="fgrid"><label class="field"><span class="lbl">Method</span><select id="vd_pm"><option value="">—</option>${Object.entries(PM_N).filter(([k])=>k!=='transfer').map(([k,l])=>`<option value="${k}" ${e.method===k?'selected':''}>${l}</option>`).join('')}</select></label>
+     <label class="field"><span class="lbl">Cheque no. / reference</span><input id="vd_r" value="${esc(e.ref||'')}"></label><label class="field"><span class="lbl">Cheque date</span><input id="vd_cd" type="date" value="${esc(e.chqDate||'')}"></label>
+     <label class="field"><span class="lbl">Supplier TRN</span><input id="vd_t" value="${esc(e.trn||'')}"></label><label class="field"><span class="lbl">Received by</span><input id="vd_rb" value="${esc(e.recvBy||'')}"></label>
+     <label class="field"><span class="lbl">Link to document</span><input id="vd_att" value="${esc(e.att||'')}"></label></div></div>
+    <div class="dlg-f"><button class="btn" id="vd_p">Save and print</button><button class="btn pri" id="vd_s">Save</button></div>`,dd=>{
+    const go=async pr=>{const q=x=>dd.querySelector(x).value.trim();const n=Object.assign(clone(e),{memo:q('#vd_m'),det:q('#vd_d'),method:q('#vd_pm'),ref:q('#vd_r'),chqDate:q('#vd_cd'),trn:q('#vd_t'),recvBy:q('#vd_rb'),att:q('#vd_att')});
+      try{const x=await saveEntry(n);closeModal();toast('Saved');if(pr)printVoucher(x)}catch(err){fail(err)}};
+    dd.querySelector('#vd_s').onclick=()=>go(false);dd.querySelector('#vd_p').onclick=()=>go(true)})},
   editEntry:d=>{const e=entryById(d.id);if(e)journalForm(e)},
   newJournal:()=>journalForm(),newOut:()=>outForm(),newIn:()=>inForm(),newXfer:()=>xferForm(),newCard:()=>cardForm(),newPlat:()=>platForm(),paySup:()=>paySupForm(),obForm:()=>obForm(),moreForms:()=>moreForms(),
   txCsv:()=>{const r=rangeFor(UI.rp);const rows=[['Date','No.','Type','Description','Reference','Account','Account name','Name','VAT','Debit','Credit']];entries().filter(e=>e.date>=r.from&&e.date<=r.to).forEach(e=>e.lines.forEach(l=>rows.push([e.date,e.no,SRC_N[e.src]||e.src,e.memo||'',e.ref||'',l.a,acct(l.a).name,partyName(l.p),l.vb||'',l.dr||'',l.cr||''])));saveFile(`journal-${r.from}-${r.to}.csv`,csv(rows))},
