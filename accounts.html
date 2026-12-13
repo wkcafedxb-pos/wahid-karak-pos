@@ -311,7 +311,7 @@ const COA_DEF=[
  ['3000','Share capital','cap',{}],['3100','Retained earnings','re',{sys:1}],['3200','Dividends and drawings','draw',{}],['3900','Opening balance equity','obe',{sys:1}],
  ['4000','Sales – cafe (counter and delivery)','rev',{sys:1}],['4010','Sales – delivery platforms','rev',{sys:1}],['4900','Other income','oinc',{}],['4910','Gain on disposal of assets','oinc',{sys:1}],
  ['5000','Cost of goods sold – materials','cos',{sys:1}],['5010','Packaging','cos',{}],['5020','Wastage and stock count differences','cos',{sys:1}],
- ['6000','Salaries and wages','staff',{sys:1}],['6010','Staff visas, accommodation and insurance','staff',{}],['6020','End-of-service benefits expense','staff',{sys:1}],
+ ['6000','Salaries and wages','staff',{sys:1}],['6001','Staff allowances (housing, transport)','staff',{}],['6002','Overtime and bonuses','staff',{}],['6010','Staff visas, accommodation and insurance','staff',{}],['6020','End-of-service benefits expense','staff',{sys:1}],
  ['6100','Cafe supplies and consumables','admin',{}],['6200','Rent','occ',{}],['6300','Utilities – DEWA','occ',{}],['6310','Gas','occ',{}],
  ['6320','Telephone and internet','admin',{}],['6400','Repairs and maintenance','admin',{}],['6500','Licence and government fees','admin',{}],
  ['6600','Delivery platform commission','sell',{sys:1}],['6610','Card processing fees','sell',{sys:1}],['6620','Marketing and advertising','sell',{}],
@@ -757,8 +757,32 @@ RENDER.pos=function(){const list=Object.values(A.pos).sort((a,b)=>b.date.localeC
     return `<tr class="click" data-a="viewEntry" data-id="pos_${p.date}"><td class="num">${dstr(p.date)}</td><td class="r">${p.n||0}</td><td class="r">${fmt(p.sales||0)}</td><td class="r">${fmt(p.vat||0)}</td><td>${p.closed?'<span class="pill p-ok">Closed</span>':'<span class="pill p-warn">Not closed</span>'}${isLocked(p.date)?' <span class="pill p-mute">locked</span>':''}</td><td class="r ${os<0?'neg':''}">${Math.abs(os)>0.004?fmt(os):''}</td><td class="r"><span class="btn sm">View</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No POS days yet</b>Tap Update from POS. Days appear once they have sales or are closed.</div>'}</div>`};
 
 /* ---------- STATEMENTS ---------- */
-const REPS=[['pl','Profit and loss'],['bs','Balance sheet'],['cf','Cash flow'],['eq','Changes in equity'],['tb','Trial balance'],['gl','General ledger']];
-RENDER.reports=function(){const r=rangeFor(UI.rp);const fn={pl:repPL,bs:repBS,cf:repCF,eq:repEQ,tb:repTB,gl:repGL}[UI.rep]||repPL;const out=fn(r);
+const REPS=[['pl','Profit and loss'],['bs','Balance sheet'],['cf','Cash flow'],['eq','Changes in equity'],['tb','Trial balance'],['gl','General ledger'],['staff','Staff cost']];
+const STAFF_COL=[['b','Basic'],['a','Allowances'],['o','Overtime / bonus'],['g','Gratuity'],['v','Visa, insurance, housing'],['x','Other staff cost']];
+const staffCol=code=>({'6000':'b','6001':'a','6002':'o','6020':'g','6010':'v'})[code]||'x';
+function staffCost(from,to){const P={},U={b:0,a:0,o:0,g:0,v:0,x:0};const add=(k,c,v)=>{if(!v)return;if(!k){U[c]=r2(U[c]+v);return}const em=empByKey(k);const id=em?em.id:k;const o=P[id]||(P[id]={id,name:em?em.name:partyName(k)||k.replace(/^e:/,''),b:0,a:0,o:0,g:0,v:0,x:0,old:0});o[c]=r2(o[c]+v);return o};
+  for(const e of entries()){if(e.date<from)continue;if(e.date>to)break;const st=e.lines.filter(l=>acct(l.a).g==='staff'&&atype(l.a)==='expense');if(!st.length)continue;
+    for(const l of st){const v=r2((+l.dr||0)-(+l.cr||0));const c=staffCol(l.a);
+      if(l.p&&l.p.startsWith('e:')){add(l.p,c,v);continue}
+      if(e.src==='eosb'&&l.a==='6020'){const pl=e.lines.filter(x=>x.a==='2500'&&x.p);const sh=pl.reduce((s,x)=>s+(+x.cr||0)-(+x.dr||0),0);const rest=r2(v-sh);const pos=pl.filter(x=>(+x.cr||0)>0);const pt=pos.reduce((s,x)=>s+(+x.cr||0),0);
+        if(rest<-0.004&&pt>0.004){let used=0;pl.forEach(x=>{let amt=r2((+x.cr||0)-(+x.dr||0));if((+x.cr||0)>0){const k=r2(rest*(+x.cr)/pt);used=r2(used+k);amt=r2(amt+k)}add(x.p,'g',amt)});add('','g',r2(rest-used))}
+        else{pl.forEach(x=>add(x.p,'g',r2((+x.cr||0)-(+x.dr||0))));add('','g',rest)}continue}
+      if(e.src==='pay'&&l.a==='6000'){const pl=e.lines.filter(x=>['2020','1120'].includes(x.a)&&x.p);const tot=pl.reduce((s,x)=>s+(+x.cr||0)-(+x.dr||0),0);let used=0;
+        if(tot>0.004){pl.forEach(x=>{const sh=r2(v*((+x.cr||0)-(+x.dr||0))/tot);used=r2(used+sh);const o=add(x.p,'b',sh);if(o)o.old=1})}add('','b',r2(v-used));continue}
+      add('',c,v)}}
+  const rows=Object.values(P).map(o=>Object.assign(o,{t:r2(STAFF_COL.reduce((s,[k])=>s+o[k],0))})).filter(o=>Math.abs(o.t)>0.004).sort((a,b)=>b.t-a.t);U.t=r2(STAFF_COL.reduce((s,[k])=>s+U[k],0));return{rows,U}}
+function repStaff(r){const{rows,U}=staffCost(r.from,r.to);const mons=Math.max(1,Math.round(daysBetween(r.from,r.to)/30.44));const T={};STAFF_COL.forEach(([k])=>T[k]=r2(rows.reduce((s,o)=>s+o[k],0)+U[k]));T.t=r2(rows.reduce((s,o)=>s+o.t,0)+U.t);
+  const td=v=>`<td class="r">${Math.abs(v)>0.004?fmt(v):''}</td>`;
+  const out=[`<thead><tr><th>Employee</th>${STAFF_COL.map(([,l])=>`<th class="r">${l}</th>`).join('')}<th class="r">Total</th><th class="r">Per month</th></tr></thead>`,
+   ...rows.map(o=>`<tr><td>${esc(o.name)}${o.old?' <span class="small muted">*</span>':''}</td>${STAFF_COL.map(([k])=>td(o[k])).join('')}<td class="r"><b>${fmt(o.t)}</b></td><td class="r">${fmt(o.t/mons)}</td></tr>`),
+   Math.abs(U.t)>0.004?`<tr><td><i>Not assigned to a person</i></td>${STAFF_COL.map(([k])=>td(U[k])).join('')}<td class="r"><b>${fmt(U.t)}</b></td><td class="r">${fmt(U.t/mons)}</td></tr>`:'',
+   `<tr class="tot"><td>Total staff cost</td>${STAFF_COL.map(([k])=>`<td class="r">${fmt(T[k])}</td>`).join('')}<td class="r">${fmt(T.t)}</td><td class="r">${fmt(T.t/mons)}</td></tr>`];
+  const pl=r2(Object.entries(balances(r.from,r.to)).filter(([c])=>acct(c).g==='staff'&&atype(c)==='expense').reduce((s,[,x])=>s+x.dr-x.cr,0));
+  LAST_REP={t:'Staff cost by employee',sub:`${dstr(r.from)} to ${dstr(r.to)}`,rows:out,land:1,csv:[['Employee',...STAFF_COL.map(x=>x[1]),'Total']].concat(rows.map(o=>[o.name,...STAFF_COL.map(([k])=>o[k]),o.t]),[['Not assigned',...STAFF_COL.map(([k])=>U[k]),U.t],['Total',...STAFF_COL.map(([k])=>T[k]),T.t]])};
+  return{html:`<table>${out.join('')}</table>`,noteLvl:Math.abs(pl-T.t)>0.01?'warn':'info',
+   note:`Agrees with staff costs in the profit and loss: ${aed(pl)}${Math.abs(pl-T.t)>0.01?` (difference ${aed(r2(pl-T.t))})`:''}. ${rows.some(o=>o.old)?'* Payroll posted before this report existed is shared by each person\'s net pay and shown as basic. Gratuity for service before the books started (in the opening balance) is not counted as cost in this period. ':''}${Math.abs(U.t)>0.004?'"Not assigned" is staff cost entered without a name (POS staff expenses, Money out without choosing the employee). Pick the employee in Money out to assign it.':''}`}}
+
+RENDER.reports=function(){const r=rangeFor(UI.rp);const fn={pl:repPL,bs:repBS,cf:repCF,eq:repEQ,tb:repTB,gl:repGL,staff:repStaff}[UI.rep]||repPL;const out=fn(r);
   return `<div class="topbar"><h1>Statements</h1><button class="btn" data-a="printRep">Print</button><button class="btn" data-a="csvRep">Export CSV</button></div>
   <div class="row" style="margin-bottom:10px"><div class="seg">${REPS.map(([k,l])=>`<button class="${UI.rep===k?'on':''}" data-a="rep" data-v="${k}">${l}</button>`).join('')}</div></div>
   <div class="panel stack"><div>${periodBar()}</div>${out.note?`<div class="alert ${out.noteLvl||'info'}"><div class="grow">${out.note}</div></div>`:''}<div class="tbl-wrap">${out.html}</div></div>`};
@@ -1095,9 +1119,10 @@ function payRunForm(){const M=UI.payM||addMonths(firstOfMonth(),-1).slice(0,7);c
    <div class="dlg-f"><button class="btn pri" id="pr_go">Post payroll</button></div>`,d=>{
    const calc=()=>{let T=0;d.querySelectorAll('[data-emp]').forEach(r=>{const v=k=>+r.querySelector(`[data-k=${k}]`).value||0;const n=r2(v('b')+v('a')+v('o')-v('d'));r.querySelector('[data-net]').textContent=fmt(n);T+=n});d.querySelector('#prTot').textContent=fmt(T)};
    d.addEventListener('input',calc);calc();
-   d.querySelector('#pr_go').onclick=async()=>{const lines=[];let gross=0;d.querySelectorAll('[data-emp]').forEach(r=>{const e=A.emp.items[r.dataset.emp];const v=k=>r2(+r.querySelector(`[data-k=${k}]`).value||0);const g=r2(v('b')+v('a')+v('o'));gross+=g;
+   d.querySelector('#pr_go').onclick=async()=>{const lines=[],exp=[];let gross=0;d.querySelectorAll('[data-emp]').forEach(r=>{const e=A.emp.items[r.dataset.emp];const v=k=>r2(+r.querySelector(`[data-k=${k}]`).value||0);const g=r2(v('b')+v('a')+v('o'));gross+=g;
+     exp.push(...[['6000',v('b'),'Basic'],['6001',v('a'),'Allowances'],['6002',v('o'),'Overtime / bonus']].filter(x=>x[1]).map(([a,x,dd])=>({a,dr:x>0?x:0,cr:x<0?-x:0,p:ep(e),d:dd})));
      if(v('d'))lines.push({a:'1120',dr:0,cr:v('d'),p:ep(e),d:'Advance recovered'});if(g-v('d'))lines.push({a:'2020',dr:0,cr:r2(g-v('d')),p:ep(e)})});
-    lines.unshift({a:'6000',dr:r2(gross),cr:0,d:'Gross salaries '+mname(M+'-01')});
+    lines.unshift(...exp);
     try{await saveEntry({src:'pay',ref:M,date:monthEnd(M+'-01'),memo:'Payroll '+mname(M+'-01'),lines});closeModal();toast('Payroll posted')}catch(e){fail(e)}}},true)}
 function payPayForm(){const pay=partyBalances('2020',monthEnd(today()));const due=Object.entries(pay).filter(([,v])=>v<-0.004);if(!due.length){toast('No salaries are owed right now.');return}
   openModal(`<div class="dlg-h"><h2>Pay salaries</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b"><div class="fgrid"><label class="field"><span class="lbl">Date paid</span><input id="pp_d" type="date" value="${today()}"></label><label class="field"><span class="lbl">Paid from</span><select id="pp_a">${payFromOpts('1010',true)}</select></label><label class="field"><span class="lbl">WPS / bank reference</span><input id="pp_r"></label></div>
@@ -1283,6 +1308,7 @@ function outForm(){openModal(`<div class="dlg-h"><h2>Money out / supplier bill</
   <p class="small muted" style="margin:0">For costs not entered in the POS: rent, DEWA by bank, licence renewal, visa costs, equipment, bank charges. Day-to-day cash expenses and raw-material bills are already posted from the POS.</p>
   <div class="fgrid"><label class="field"><span class="lbl">Date</span><input id="o_d" type="date" value="${today()}"></label><label class="field"><span class="lbl">Paid to</span><input id="o_p" list="dlPayees" placeholder="Supplier or payee"></label><label class="field"><span class="lbl">Supplier TRN</span><input id="o_t" inputmode="numeric" placeholder="if VAT charged"></label><label class="field"><span class="lbl">Invoice / reference</span><input id="o_r"></label></div>
   <div class="fgrid"><label class="field"><span class="lbl">What for</span><select id="o_a">${acctOpts('6200',a=>['expense','asset'].includes(atype(a.code))&&!a.money&&!['1000','1020','1030','1040','1100','1110','1120','1200','1300','1590'].includes(a.code))}</select></label>
+   <label class="field" id="o_ew" style="display:none"><span class="lbl">For employee</span><select id="o_e"><option value="">— not for one person —</option>${empList(true).map(e=>`<option value="${esc(ep(e))}">${esc(e.name)}</option>`).join('')}</select></label>
    <label class="field"><span class="lbl">Total amount (AED)</span><input id="o_amt" type="number" step="0.01"></label>
    <label class="field"><span class="lbl">VAT</span><select id="o_v"><option value="">No VAT on this bill</option><option value="P">5% VAT included, tax invoice received</option><option value="R">Foreign supplier: reverse charge</option></select></label>
    <label class="field"><span class="lbl">Paid from</span><select id="o_f">${payFromOpts('1010')}</select></label></div>
@@ -1290,6 +1316,7 @@ function outForm(){openModal(`<div class="dlg-h"><h2>Money out / supplier bill</
   <label class="field"><span class="lbl">Link to document (optional)</span><input id="o_att" placeholder="Photo of the invoice in Google Drive"></label>
   <div class="fgrid"><label class="field"><span class="lbl">Received by (name, optional)</span><input id="o_rb"></label>${attachField('o_files')}</div>
   <div class="tl small" id="o_sum"></div>${payeeList()}<label class="row small"><input type="checkbox" id="o_pr"> Print the payment voucher after saving</label></div><div class="dlg-f"><button class="btn pri" id="o_go">Save</button></div>`,d=>{
+  const ew=()=>{d.querySelector('#o_ew').style.display=acct(d.querySelector('#o_a').value).g==='staff'?'':'none'};d.querySelector('#o_a').addEventListener('change',ew);ew();
   const build=()=>{const A0=r2(+d.querySelector('#o_amt').value||0);const v=d.querySelector('#o_v').value;const a=d.querySelector('#o_a').value;const payee=d.querySelector('#o_p').value.trim();const pf=d.querySelector('#o_f').value;
     if(v==='P'){const vat=r2(A0*rate()/(100+rate()));return{vat,net:r2(A0-vat),lines:[{a,dr:r2(A0-vat),cr:0,vb:'P'},{a:'1300',dr:vat,cr:0,vb:'P'},payFromLine(pf,A0,payee)]}}
     if(v==='R'){const vat=r2(A0*rate()/100);return{vat,net:A0,lines:[{a,dr:A0,cr:0,vb:'R'},{a:'1300',dr:vat,cr:0,vb:'R'},{a:'2100',dr:0,cr:vat,vb:'R'},payFromLine(pf,A0,payee)]}}
@@ -1298,7 +1325,7 @@ function outForm(){openModal(`<div class="dlg-h"><h2>Money out / supplier bill</
   d.addEventListener('input',sum);d.addEventListener('change',sum);sum();
   d.querySelector('#o_go').onclick=async()=>{const b=build();const dt=d.querySelector('#o_d').value;if(!dateGuard(dt))return;if(!(b.net>0)){toast('Enter the amount.');return}
     if(d.querySelector('#o_v').value==='P'&&!d.querySelector('#o_t').value.trim()&&!d.dataset.warned){d.dataset.warned=1;toast('No supplier TRN: VAT is only recoverable with a valid tax invoice. Tap Save again to keep it.');return}
-    const payee=d.querySelector('#o_p').value.trim();const pc=partyCode(payee);b.lines.forEach(l=>{if(!l.p&&pc&&l.a!=='1300'&&l.a!=='2100')l.d=payee});
+    const payee=d.querySelector('#o_p').value.trim();const pc=partyCode(payee);b.lines.forEach(l=>{if(!l.p&&pc&&l.a!=='1300'&&l.a!=='2100')l.d=payee});const emp=acct(d.querySelector('#o_a').value).g==='staff'?d.querySelector('#o_e').value:'';if(emp)b.lines[0].p=emp;
     try{await saveEntry({src:'out',date:dt,memo:d.querySelector('#o_m').value.trim()||('Payment to '+(payee||'supplier')),ref:d.querySelector('#o_r').value.trim(),payee,trn:d.querySelector('#o_t').value.trim(),att:d.querySelector('#o_att').value.trim(),recvBy:d.querySelector('#o_rb').value.trim(),lines:b.lines}).then(async e=>{const pr=d.querySelector('#o_pr').checked;const upl=[...d.querySelector('#o_files').files];closeModal();toast('Saved');if(upl.length){try{await attachFiles(e.id,upl)}catch(x){fail(x)}}if(pr)printVoucher(e)})}catch(x){fail(x)}}})}
 
 /* ---------- money in ---------- */
