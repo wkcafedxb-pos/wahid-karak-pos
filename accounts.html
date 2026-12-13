@@ -1064,6 +1064,15 @@ const empKeys=e=>['e:'+(e.pk||e.name)].concat((e.aka||[]).map(n=>'e:'+n));
 const eb=(map,e)=>r2(empKeys(e).reduce((s,k)=>s+(map[k]||0),0));
 function empByKey(k){const n=String(k||'').replace(/^e:/,'');return Object.entries(A.emp.items||{}).map(([id,v])=>Object.assign({id},v)).find(e=>!e.del&&((e.pk||e.name)===n||(e.aka||[]).includes(n)))}
 function empPosted(e){const ks=new Set(empKeys(e));return entries().some(x=>x.lines.some(l=>ks.has(l.p)))}
+/* gratuity earned before the books started: not covered by the monthly accrual (it only runs from the start date) */
+function preStartGratuity(){if(!A.set.start)return null;const D0=addDays(A.set.start,-1);const fy=fyOf(D0.slice(0,7));const F0=addDays(fy.from,-1);const prov=partyBalances('2500',D0);
+  const lines=[];let cur=0,pre=0;
+  empList(true).forEach(e=>{if(!e.join||e.join>D0||!(+e.basic))return;if(e.leave&&e.leave<A.set.start&&e.active===false)return;
+    const need=gratuity(e,e.leave&&e.leave<D0?e.leave:D0).amt;const have=-eb(prov,e);const diff=r2(need-have);if(diff<=0.004)return;
+    const before=e.join<=F0?Math.max(0,r2(gratuity(e,F0).amt-have)):0;const p=Math.min(diff,before);pre=r2(pre+p);cur=r2(cur+diff-p);lines.push({a:'2500',dr:0,cr:diff,p:ep(e),d:'Gratuity for service to '+dstr(D0)})});
+  if(!lines.length)return null;const un=r2(-balAt('2500',D0)+Object.values(prov).reduce((s,v)=>s+v,0));if(un>0.004)return null; // an unnamed opening provision exists: monthly accrual allocates it
+  if(cur)lines.push({a:'6020',dr:cur,cr:0,d:'Gratuity earned '+dstr(fy.from>A.set.start?A.set.start:fy.from)+' – '+dstr(D0)});if(pre)lines.push({a:'3900',dr:pre,cr:0,d:'Gratuity for service before '+dstr(fy.from)+' (prior years)'});
+  return{date:D0,lines,cur,pre,tot:r2(cur+pre)}}
 async function empRemove(e){if(empPosted(e)){openModal(`<div class="dlg-h"><h2>Can't remove ${esc(e.name)}</h2><button class="btn ghost" data-close>Close</button></div><div class="dlg-b"><p style="margin:0">${esc(e.name)} has entries in the books (payroll, salary, advances or gratuity), so the record must stay for the audit trail.</p><ul class="small" style="margin:0;padding-left:18px"><li>If it is a <b>duplicate</b> of another employee, use <b>Merge into…</b>: the entries move to the other name.</li><li>If the person <b>left</b>, untick "Still working here" and enter the last working day.</li></ul></div>`,null,'cfm');return}
   confirmBox('Remove '+e.name+'?','The employee has no entries in the books, so the record is removed. "Import from POS staff" will not add them back unless you tick them.','Remove',async()=>{await DB.doc('acc/emp').mergeSet({items:{[e.id]:{del:true,delTs:Date.now(),delBy:who()}}});toast('Removed')},true)}
 function empMerge(e){const others=empList(true).filter(x=>x.id!==e.id);if(!others.length){toast('There is no other employee to merge into.');return}
@@ -1088,13 +1097,14 @@ function empImportForm(){const all=Object.entries(A.emp.items||{}).map(([id,v])=
     if(!n){toast('Nothing ticked.');return}try{await DB.doc('acc/emp').mergeSet({items});closeModal();toast(`Imported ${n}. Add each joining date and the basic / allowance split.`)}catch(x){fail(x)}}},true)}
 
 RENDER.payroll=function(){const t=today();const emps=empList(true);const M=UI.payM||addMonths(firstOfMonth(),-1).slice(0,7);const run=manualEntries().find(e=>e.src==='pay'&&e.ref===M);
-  const pay=partyBalances('2020',t);const prov=partyBalances('2500',t);const gTot=r2(empList().reduce((s,e)=>s+gratuity(e,t).amt,0)+empList(true).filter(e=>e.active===false).reduce((s,e)=>s+Math.max(0,-(eb(prov,e)||0)),0));const eAdj=canWrite()?autoDue('eosb'):null;const noJoin=empList().filter(e=>!e.join||!(+e.basic));
+  const pay=partyBalances('2020',t);const prov=partyBalances('2500',t);const gTot=r2(empList().reduce((s,e)=>s+gratuity(e,t).amt,0)+empList(true).filter(e=>e.active===false).reduce((s,e)=>s+Math.max(0,-(eb(prov,e)||0)),0));const eAdj=canWrite()?autoDue('eosb'):null;const preG=preStartGratuity();const firstME=A.set.start?monthEnd(A.set.start):'';const accrued=manualEntries().some(e=>e.src==='eosb');const noJoin=empList().filter(e=>!e.join||!(+e.basic));
   return `<div class="topbar"><h1>Payroll</h1>${canWrite()?'<button class="btn" data-a="empNew">+ Employee</button><button class="btn" data-a="empImport">Import from POS staff</button>':''}</div>
   <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="lbl">Monthly payroll</div><div class="v">${fmt(empList().reduce((s,e)=>s+(+e.basic||0)+(+e.allow||0),0))}</div><div class="d">${empList().length} active</div></div>
    <div class="kpi"><div class="lbl">Salaries still to pay</div><div class="v">${fmt(-Object.values(pay).reduce((s,v)=>s+v,0))}</div></div>
    <div class="kpi"><div class="lbl">Gratuity earned to today</div><div class="v">${fmt(gTot)}</div><div class="d">incl. leavers not yet paid</div></div>
    <div class="kpi"><div class="lbl">Provision in books (2500)</div><div class="v">${fmt(-balAt('2500',t))}</div><div class="d">posted to ${dstr(lastClosedME())}, next at month end</div></div></div>
-   ${eAdj?`<div class="alert warn" style="margin-bottom:12px"><div class="grow">Gratuity adjustment of ${aed(eAdj.amt)} is due for ${mname(lastClosedME())} after a change to staff details.</div><button class="btn sm pri" data-a="autoAdj" data-v="eosb">Post adjustment</button></div>`:`<div class="alert ok" style="margin-bottom:12px"><div class="grow">Gratuity is accrued automatically for each employee at every month end (Dr 6020, Cr 2500).</div></div>`}
+   ${eAdj?`<div class="alert warn" style="margin-bottom:12px"><div class="grow">Gratuity adjustment of ${aed(eAdj.amt)} is due for ${mname(lastClosedME())} after a change to staff details.</div><button class="btn sm pri" data-a="autoAdj" data-v="eosb">Post adjustment</button></div>`:`<div class="alert ok" style="margin-bottom:12px"><div class="grow">Gratuity is accrued automatically for each employee at every month end (Dr 6020, Cr 2500).${!accrued&&firstME?` The books start on ${dstr(A.set.start)}, so the first accrual is posted on <b>${dstr(firstME>t?firstME:lastClosedME())}</b>.`:''}</div></div>`}
+   ${preG?`<div class="alert warn" style="margin-bottom:12px"><div class="grow"><b>Gratuity earned before the books started is not in the books: ${aed(preG.tot)}.</b> Staff worked before ${dstr(A.set.start)} and no opening provision was entered. Post it on ${dstr(preG.date)}: ${preG.cur?aed(preG.cur)+' as this year\'s expense (6020)':''}${preG.cur&&preG.pre?' and ':''}${preG.pre?aed(preG.pre)+' for earlier years against opening equity (3900)':''}.</div>${canWrite()&&!isLocked(preG.date)?'<button class="btn sm pri" data-a="preGrat">Post opening gratuity</button>':''}</div>`:''}
    ${noJoin.length?`<div class="alert warn" style="margin-bottom:12px"><div class="grow">Add the joining date and basic salary for ${noJoin.map(e=>esc(e.name)).join(', ')} so gratuity can be worked out.</div></div>`:''}
   <div class="grid2"><div class="panel stack"><div class="row" style="justify-content:space-between"><h2>Month</h2><input type="month" data-in="payM" value="${esc(M)}" style="width:auto"></div>
    ${run?`<div class="alert ok"><div class="grow">Payroll for ${mname(M+'-01')} is posted (${esc(run.no)}): gross ${fmt(run.lines.filter(l=>l.a==='6000').reduce((s,l)=>s+l.dr,0))}.</div><button class="btn sm" data-a="viewEntry" data-id="${esc(run.id)}">View</button></div>`:`<p class="small muted" style="margin:0">Not posted yet for ${mname(M+'-01')}.</p>`}
@@ -1263,7 +1273,7 @@ RENDER.settings=function(){const s=A.set;const own=canOwner();const dis=own?'':'
    <label class="row small"><input type="checkbox" id="s_sbr" ${s.sbrPrev!==false?'checked':''} ${dis}> Revenue was AED 3 million or less in every earlier tax period (for Small Business Relief)</label>
    ${own?'<button class="btn pri">Save company details</button>':''}</form>
   <div class="stack"><div class="panel stack"><h2>Books</h2>
-   <div class="tl"><span>Books start</span><b>${dstr(s.start)}</b></div>
+   <div class="tl" style="align-items:center"><span>Books start</span><span class="row" style="gap:8px"><b>${dstr(s.start)}</b>${own?'<button class="btn sm" data-a="startEdit">Change</button>':''}</span></div>
    <div class="tl"><span>Locked up to</span><b>${s.lock?dstr(s.lock):'Nothing locked'}</b></div>
    <p class="small muted" style="margin:0">Locking stops anyone adding or changing entries on or before that date, including POS updates. Lock each VAT quarter after you file it.</p>
    ${own?`<div class="row"><input type="date" id="s_lock" value="${esc(s.lock)}" style="width:auto"><button class="btn" data-a="setLock">Set lock date</button>${lastVat?`<button class="btn sm" data-a="lockVat" data-v="${lastVat.to}">Lock to ${dstr(lastVat.to)}</button>`:''}</div>`:''}
@@ -1426,6 +1436,24 @@ async function paySupForm(p,amt){const owed=Object.entries(partyBalances('2000',
     catch(x){b.disabled=false;fail(x)}}})}
 
 /* ---------- opening balances ---------- */
+function startForm(){const s=A.set;const ob=manualEntries().find(e=>e.src==='ob');const first=manualEntries().filter(e=>e.src!=='ob'&&!e.auto).map(e=>e.date).sort()[0];
+  openModal(`<div class="dlg-h"><h2>Change books start</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
+   <p style="margin:0">The books start on the first day you want full accounts for, normally the date on the trade licence when the company began. Now: <b>${dstr(s.start)}</b>.</p>
+   <label class="field"><span class="lbl">New start date</span><input id="st_d" type="date" value="${esc(s.start)}"></label>
+   <div id="st_info" class="stack" style="gap:8px"></div></div><div class="dlg-f"><button class="btn pri" id="st_go">Change start date</button></div>`,d=>{
+   const inf=()=>{const n=d.querySelector('#st_d').value;const out=[];if(!n||n===s.start){d.querySelector('#st_info').innerHTML='';return}
+     if(n<s.start){out.push(`<div class="alert info"><div class="grow small">From <b>${dstr(n)}</b>: POS days, depreciation, prepayments and gratuity are worked out from this date, and month-end entries for ${mname(n)} to ${mname(lastClosedME())} are posted automatically. Enter the costs and payments of those months with Money out, Pay a supplier and Payroll on their real dates.</div></div>`);
+       if(ob)out.push(`<div class="alert warn"><div class="grow small"><b>Opening balances ${esc(ob.no)}</b> are your position on ${dstr(ob.date)}. If you now enter the transactions from ${dstr(n)}, those balances would be counted twice.</div></div>
+        <label class="field"><span class="lbl">Old opening balances</span><select id="st_ob"><option value="void">Void them (new company: I'll enter what happened from ${dstr(n)})</option><option value="move">Move them to ${dstr(addDays(n,-1))} and I'll correct them</option><option value="keep">Keep them on ${dstr(ob.date)}</option></select></label>`)}
+     else{const before=manualEntries().filter(e=>e.date<n&&e.src!=='ob'&&!e.auto).length;out.push(`<div class="alert warn"><div class="grow small">Entries dated before ${dstr(n)} (${before}) stay in the books and count as part of the opening position. ${ob?'Opening balances will move to '+dstr(addDays(n,-1))+'.':''}</div></div>`)}
+     d.querySelector('#st_info').innerHTML=out.join('')};
+   d.querySelector('#st_d').addEventListener('input',inf);inf();
+   d.querySelector('#st_go').onclick=async()=>{const n=d.querySelector('#st_d').value;if(!n||n===s.start){closeModal();return}if(isLocked(addDays(n,-1))&&n<s.start){toast('That period is locked. Change the lock date first.');return}
+     const obm=ob?(n>s.start?'move':(d.querySelector('#st_ob')||{}).value||'keep'):'';const b=d.querySelector('#st_go');b.disabled=true;
+     try{await DB.doc('acc/set').mergeSet({start:n,startHist:{[uid('h')]:{from:s.start,to:n,ts:Date.now(),by:who()}}});
+       if(ob&&obm==='move')await saveEntry(Object.assign({},ob,{date:addDays(n,-1)}));
+       if(ob&&obm==='void')await DB.doc('accj/'+ob.date.slice(0,7)).mergeSet({o:{[ob.id]:{void:true,voidTs:Date.now(),voidBy:who(),voidWhy:'Books start changed to '+n}}});
+       const old=s.start;A.set.start=n;bump();closeModal();toast('Books now start on '+dstr(n));if(n<old){syncPos(n,addDays(old,-1));setTimeout(autoPost,1500)}}catch(x){b.disabled=false;fail(x)}}})}
 function obForm(){const dt=addDays(A.set.start,-1);const ex=manualEntries().find(e=>e.src==='ob');if(ex){journalForm(ex);return}
   const pre=[['1000','Cash in the till (opening float)'],['1005','Petty cash'],['1010','Bank balance'],['1200','Raw materials in stock (at cost)'],['1150','Rent and other costs paid in advance'],['1160','Refundable deposits (rent, DEWA)'],['1500','Kitchen equipment (cost)'],['1510','Furniture and fittings (cost)'],['1590','Accumulated depreciation (enter as credit)'],
    ['1100','Khata customers owe you'],['2000','You owe suppliers (credit)'],['2300','Owner has lent the business (credit)'],['2500','Gratuity provision (credit)'],['2110','VAT owed to FTA (credit)'],['3000','Share capital (credit)']];
@@ -1462,6 +1490,8 @@ const ACT={
   restoreEntry:d=>{const e=entryById(d.id);if(!e||!e.void)return;const dup=manualEntries().filter(x=>x.id!==e.id&&x.date===e.date&&Math.abs(entryTotal(x)-entryTotal(e))<0.005);
     confirmBox('Restore '+e.no+'?',`The entry counts in the books again with its original amounts.${dup.length?` <b>Check first:</b> ${dup.map(x=>esc(x.no)).join(', ')} on the same date has the same amount and may be its replacement, so restoring could count it twice.`:''}`,'Restore',async()=>{if(isLocked(e.date))throw{message:'That period is locked.'};
       await DB.doc('accj/'+e.date.slice(0,7)).mergeSet({o:{[e.id]:{void:false,voidWhy:'',hist:{[uid('h')]:{ts:Date.now(),by:who(),what:`Void cancelled (voided by ${e.voidBy||'?'} on ${dtstr(e.voidTs)}${e.voidWhy?': '+e.voidWhy:''})`}}}}});toast('Entry restored');setTimeout(()=>viewEntry(e.id),150)})},
+  preGrat:()=>{const g=preStartGratuity();if(!g){toast('Nothing to post.');return}confirmBox('Post opening gratuity?',`Provision of ${aed(g.tot)} for ${g.lines.filter(l=>l.p).length} employee${g.lines.filter(l=>l.p).length>1?'s':''}, dated ${dstr(g.date)}. From then on it is accrued every month end.`,'Post',async()=>{await saveEntry({src:'eosb',ref:'open',date:g.date,memo:'Gratuity provision for service before the books started',lines:g.lines});toast('Opening gratuity posted')})},
+  startEdit:()=>startForm(),
   vDetails:d=>{const e=entryById(d.id);if(!e)return;openModal(`<div class="dlg-h"><h2>Voucher details · ${esc(e.no)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
     <p class="small muted" style="margin:0">Details printed on the voucher. Amounts and accounts stay as they are.</p>
     <label class="field"><span class="lbl">Being payment for</span><input id="vd_m" value="${esc(e.memo||'')}"></label><label class="field"><span class="lbl">More details</span><textarea id="vd_d" rows="4">${esc(e.det||'')}</textarea></label>
