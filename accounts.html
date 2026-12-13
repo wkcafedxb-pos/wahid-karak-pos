@@ -320,7 +320,7 @@ const EMIRATES={'Abu Dhabi':'1a','Dubai':'1b','Sharjah':'1c','Ajman':'1d','Umm A
 const SET_DEF={legal:'Wahid Karak Cafe LLC',licence:'',trn:'',ctTrn:'',emirate:'Dubai',fyStart:1,vatFreq:'q',vatStart:1,start:'',lock:'',lockM:'',nonDrawer:'1010',expMap:{},vatRate:5,sbrPrev:true,addr:'Mina Bazar, Al Fahidi, Dubai, UAE'};
 
 /* ---------- state ---------- */
-const A={ready:false,role:'',user:null,set:clone(SET_DEF),coa:{},pos:{},jm:{},fa:{},emp:{},pp:{},rec:{},vat:{},ct:{},
+const A={ready:false,role:'',user:null,set:clone(SET_DEF),coa:{},pos:{},jm:{},fa:{},emp:{},pp:{},files:{},rec:{},vat:{},ct:{},
   posSet:{},sup:{},staff:{},cust:{},users:{},sync:{busy:false,last:0,changedLocked:[],msg:''},loaded:{}};
 let UI={view:'dash',rp:'fy',rFrom:'',rTo:'',rep:'pl',acct:'1010',txQ:'',txSrc:'',vatP:'',ctY:'',payM:'',bankA:'1010',partyT:'c',auditQ:''};
 const canOwner=()=>A.role==='owner';
@@ -530,6 +530,7 @@ function alerts(){return cached('alerts',()=>{const out=[];const t=today();if(!A
   const cash=balAt('1000',t);if(cash<-0.01)out.push({lvl:'bad',m:`Cash in drawer shows ${aed(cash)}. Post the opening float in Opening balances.`,go:'tx'});
   const unclosed=Object.values(A.pos).filter(p=>!p.closed&&p.date<addDays(t,-1)).length;if(unclosed)out.push({lvl:'warn',m:`${unclosed} POS day${unclosed>1?'s were':' was'} not closed in the till, so cash over/short is missing.`,go:'pos'});
   if(!canWrite()){const depDue=depMonthsDue();if(depDue.length)out.push({lvl:'warn',m:`Depreciation not posted for ${depDue.map(mname).join(', ')}.`,go:'assets'})}
+  docExpiry().forEach(({f,d})=>{if(d<=30){const l=(DOC_CATS.find(x=>x[0]===f.cat)||[0,'Document'])[1];out.push({lvl:d<0?'bad':'warn',m:`${l}${f.title?' ('+f.title+')':''} ${d<0?'expired':'expires'} on ${dstr(f.exp)}. Renew it and upload the new copy.`,go:'settings'})}});
   ppList().forEach(p=>{const d=daysBetween(t,p.to);if(d>=0&&d<=30)out.push({lvl:'warn',m:`${p.name} runs out on ${dstr(p.to)}. Renew it and add the next payment under Prepayments.`,go:'prepay'})});
   const nj=empList().filter(e=>!e.join||!(+e.basic)).length;if(nj)out.push({lvl:'warn',m:`${nj} employee${nj>1?'s have':' has'} no joining date or basic salary, so gratuity is not being accrued.`,go:'payroll'});
   const lm=addMonths(firstOfMonth(),-1);if(Object.keys(A.emp.items||{}).length&&lm>=A.set.start.slice(0,7)+'-01'&&!manualEntries().some(e=>e.src==='pay'&&e.ref===lm.slice(0,7)))out.push({lvl:'warn',m:`Payroll for ${mname(lm)} has not been posted.`,go:'payroll'});
@@ -613,7 +614,7 @@ function syncChip(){const s=A.sync;return `<span class="row small" style="gap:6p
 /* ---------- TRANSACTIONS ---------- */
 function entryTotal(e){return r2(e.lines.reduce((s,l)=>s+(+l.dr||0),0))}
 function entryTable(list,compact){if(!list.length)return '<div class="empty"><b>No entries</b>Nothing in this period.</div>';
-  return `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>No.</th><th>Details</th>${compact?'':'<th>Type</th>'}<th class="r">Amount</th></tr></thead><tbody>${list.map(e=>`<tr class="click ${e.void?'void':''}" data-a="viewEntry" data-id="${esc(e.id)}"><td class="num">${dstr(e.date)}</td><td class="num small">${esc(e.no)}</td><td>${esc(e.memo||'')}${e.void?' <span class="pill p-bad">void</span>':''}</td>${compact?'':`<td><span class="pill ${e.src==='pos'?'p-gold':'p-mute'}">${esc(SRC_N[e.src]||e.src)}</span></td>`}<td class="r">${fmt(entryTotal(e))}</td></tr>`).join('')}</tbody></table></div>`}
+  return `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>No.</th><th>Details</th>${compact?'':'<th>Type</th>'}<th class="r">Amount</th></tr></thead><tbody>${list.map(e=>`<tr class="click ${e.void?'void':''}" data-a="viewEntry" data-id="${esc(e.id)}"><td class="num">${dstr(e.date)}</td><td class="num small">${esc(e.no)}</td><td>${esc(e.memo||'')}${filesFor(e.id).length?` <span class="small muted" title="Documents attached">📎${filesFor(e.id).length}</span>`:''}${e.void?' <span class="pill p-bad">void</span>':''}</td>${compact?'':`<td><span class="pill ${e.src==='pos'?'p-gold':'p-mute'}">${esc(SRC_N[e.src]||e.src)}</span></td>`}<td class="r">${fmt(entryTotal(e))}</td></tr>`).join('')}</tbody></table></div>`}
 function periodBar(key){const r=rangeFor(UI.rp);return `<div class="row"><div class="seg">${[['month','This month'],['lmonth','Last month'],['vatq','VAT quarter'],['fy','This FY'],['lfy','Last FY'],['custom','Custom']].map(([k,l])=>`<button class="${UI.rp===k?'on':''}" data-a="rp" data-v="${k}">${l}</button>`).join('')}</div>
   ${UI.rp==='custom'?`<input type="date" data-in="rFrom" value="${esc(r.from)}" style="width:auto"><span>to</span><input type="date" data-in="rTo" value="${esc(r.to)}" style="width:auto">`:`<span class="small muted">${dstr(r.from)} – ${dstr(r.to)}</span>`}</div>`}
 RENDER.tx=function(){const r=rangeFor(UI.rp);const q=UI.txQ.toLowerCase();
@@ -632,11 +633,66 @@ function viewEntry(id){const e=entryById(id);if(!e)return;const c=checkLines(e.l
    <tr class="sub"><td colspan="2">Total</td><td class="r">${fmt(c.dr)}</td><td class="r">${fmt(c.cr)}</td></tr></tbody></table></div>
    ${e.docs&&e.docs.length?`<details><summary class="small"><b>Supplier bills and expenses in this day (${e.docs.length})</b></summary><div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Supplier / note</th><th>TRN</th><th>Invoice</th><th class="r">Net</th><th class="r">VAT</th></tr></thead><tbody>${e.docs.map(d=>`<tr><td>${d.k==='pur'?'Purchase':'Expense'}</td><td>${esc(d.sup||d.cat||'')}${d.note?` <span class="muted small">${esc(d.note)}</span>`:''}</td><td class="small">${esc(d.trn||'')}</td><td class="small">${esc(d.inv||'')}</td><td class="r">${fmt(d.net)}</td><td class="r">${fmt(d.vat)}</td></tr>`).join('')}</tbody></table></div></details>`:''}
    <div class="small muted">${e.src==='pos'?`Posted automatically from the POS${e.ts?' on '+dtstr(e.ts):''}. To change it, correct the sale, expense or purchase in the POS, then tap Update from POS.`:`Entered by ${esc(e.by||'')} on ${dtstr(e.ts)}`}${e.hist?Object.values(e.hist).map(h=>`<br>${esc(h.what)} by ${esc(h.by)} on ${dtstr(h.ts)}`).join(''):''}${e.void?`<br><b>Voided by ${esc(e.voidBy||'')} on ${dtstr(e.voidTs)}</b>${e.voidWhy?': '+esc(e.voidWhy):''}`:''}</div>
-   ${e.att?`<a class="btn sm" href="${esc(e.att)}" target="_blank" rel="noopener">Open attached document</a>`:''}</div>
+   <div class="stack" style="gap:6px"><h3>Supporting documents</h3>${fileChips(e.id,!!e.void)}${e.att?`<a class="btn sm" style="align-self:flex-start" href="${esc(e.att)}" target="_blank" rel="noopener">Open linked document (Drive)</a>`:''}</div></div>
    <div class="dlg-f">${voucherKind(e)&&!e.void&&canWrite()&&!isLocked(e.date)?`<button class="btn" data-a="vDetails" data-id="${esc(e.id)}">Voucher details</button>`:''}<button class="btn" data-a="printEntry" data-id="${esc(e.id)}">Print ${voucherKind(e)==='pay'?'payment voucher':voucherKind(e)==='rec'?'receipt voucher':'voucher'}</button>${e.src!=='pos'&&!e.void&&canWrite()&&!isLocked(e.date)?`<button class="btn danger" data-a="voidEntry" data-id="${esc(e.id)}">Void</button>${['man','ob','out','in','xfer'].includes(e.src)?`<button class="btn pri" data-a="editEntry" data-id="${esc(e.id)}">Edit</button>`:''}`:''}${isLocked(e.date)?'<span class="small muted">Locked period</span>':''}</div>`,null,true)}
 const VB_N={S:'standard sale',Z:'zero-rated sale',E:'exempt sale',P:'standard purchase',R:'reverse charge'};
 function printEntry(e){const c=checkLines(e.lines);printReport(SRC_N[e.src]==='Journal'?'Journal voucher':(SRC_N[e.src]||'Voucher'),`${e.no} · ${dstr(e.date)}`,
   `<p><b>${esc(e.memo||'')}</b>${e.ref?'<br>Reference: '+esc(e.ref):''}</p>`+tblHtml(['Account','Name / detail',{t:'Debit',r:1},{t:'Credit',r:1}],e.lines.map(l=>`<tr><td>${esc(l.a)} ${esc(acct(l.a).name)}</td><td>${esc(partyName(l.p))} ${esc(l.d||'')}</td><td class="r">${l.dr?fmt(l.dr):''}</td><td class="r">${l.cr?fmt(l.cr):''}</td></tr>`).concat([`<tr class="tot"><td colspan="2">Total</td><td class="r">${fmt(c.dr)}</td><td class="r">${fmt(c.cr)}</td></tr>`]))+`<p style="font-size:8.5pt">Entered by ${esc(e.by||'POS')} ${e.ts?dtstr(e.ts):''}</p>`,{sig:1})}
+
+/* ---------- SUPPORTING DOCUMENTS ----------
+   Photos and PDFs are stored in Firestore (collection accdocs, one file per document, under 1 MB),
+   so no Firebase Storage or paid plan is needed. Photos are resized and compressed on the phone first.
+   The list of files (name, size, which entry, expiry) is in acc/files. */
+const DOC_CATS=[['licence','Trade licence',1],['moa','Memorandum of Association / share certificate',0],['owner_id','Owner / manager Emirates ID',1],['owner_pp','Owner / manager passport',1],['poa','Authorised signatory proof (MOA clause or POA)',0],['ejari','Tenancy contract / Ejari',1],['bank','Bank account letter (IBAN)',0],['est','Establishment card',1],['vatcert','VAT registration certificate',0],['ctcert','Corporate Tax registration certificate',0],['other','Other',1]];
+const VAT_PACK=['licence','moa','owner_id','owner_pp','poa','ejari','bank'];
+const MAX_DOC=700*1024;
+function fileList(){return Object.entries(A.files.items||{}).map(([id,v])=>Object.assign({id},v)).filter(f=>!f.del).sort((a,b)=>(a.ts||0)-(b.ts||0))}
+const filesFor=eid=>fileList().filter(f=>f.e===eid);
+const companyFiles=()=>fileList().filter(f=>f.cat&&!f.e);
+const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+function pickFiles(multi){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';if(multi)i.multiple=true;i.style.display='none';document.body.appendChild(i);
+  i.onchange=()=>{res([...i.files]);i.remove()};i.click();setTimeout(()=>{if(!i.files||!i.files.length){}},0)})}
+async function prepFile(f){if(/^image\//.test(f.type)){const url=URL.createObjectURL(f);try{const img=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url});
+    let w=img.naturalWidth,h=img.naturalHeight;const mx=1800;if(Math.max(w,h)>mx){const k=mx/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+    let q=.72,data=c.toDataURL('image/jpeg',q);while(data.length*0.75>MAX_DOC&&q>.35){q-=.12;data=c.toDataURL('image/jpeg',q)}
+    if(data.length*0.75>MAX_DOC){c.width=Math.round(w*.7);c.height=Math.round(h*.7);c.getContext('2d').drawImage(img,0,0,c.width,c.height);data=c.toDataURL('image/jpeg',.6)}
+    return{name:f.name.replace(/\.[^.]+$/,'')+'.jpg',type:'image/jpeg',size:Math.round(data.length*0.75),data}}finally{URL.revokeObjectURL(url)}}
+  if(f.type==='application/pdf'){if(f.size>MAX_DOC)throw{message:`${f.name} is ${kb(f.size)}. PDFs must be under ${kb(MAX_DOC)}: scan at lower quality, or take a photo of each page instead.`};
+    const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});return{name:f.name,type:f.type,size:f.size,data}}
+  throw{message:f.name+': only photos and PDF files can be attached.'}}
+async function attachFiles(eid,files,meta){if(!files||!files.length)return 0;if(!canWrite())throw{code:'permission-denied'};let n=0;
+  for(const f of files){const p=await prepFile(f);const id=uid('d');toast('Uploading '+p.name+'…');
+    await DB.doc('accdocs/'+id).set({name:p.name,type:p.type,data:p.data,e:eid||'',ts:Date.now(),by:who()});
+    await DB.doc('acc/files').mergeSet({items:{[id]:Object.assign({e:eid||'',name:p.name,type:p.type,size:p.size,ts:Date.now(),by:who()},meta||{})}});n++}
+  toast(n===1?'Document attached':n+' documents attached');return n}
+async function openDoc(id){const w=window.open('','_blank');try{const s=await DB.doc('accdocs/'+id).get();const d=s.exists&&s.data();if(!d||!d.data)throw{message:'File not found.'};
+  const blob=await (await fetch(d.data)).blob();const url=URL.createObjectURL(blob);if(w){w.location=url}else{const a=document.createElement('a');a.href=url;a.download=d.name||'document';document.body.appendChild(a);a.click();a.remove()}}
+  catch(e){if(w)w.close();fail(e)}}
+async function delDoc(id,after){confirmBox('Remove this document?','It is deleted from the books for everyone. Keep a copy if you still need it.','Remove',async()=>{await DB.doc('acc/files').mergeSet({items:{[id]:{del:true,delTs:Date.now(),delBy:who()}}});try{await DB.doc('accdocs/'+id).delete()}catch(e){}toast('Removed');if(after)setTimeout(after,100)},true)}
+function fileChips(eid,ro){const L=filesFor(eid);return `<div class="row" style="gap:6px">${L.map(f=>`<span class="pill p-mute" style="text-transform:none;letter-spacing:0;font-size:12px;padding:4px 10px;cursor:pointer" data-a="openDoc" data-id="${f.id}">📎 ${esc(f.name)} · ${kb(f.size)}${!ro&&canWrite()?` <b data-a="delDoc" data-id="${f.id}" data-e="${esc(eid)}" title="Remove" style="margin-left:4px">×</b>`:''}</span>`).join('')}
+  ${!ro&&canWrite()?`<button class="btn sm" data-a="attachTo" data-id="${esc(eid)}">📎 Attach photo / PDF</button>`:''}${!L.length&&(ro||!canWrite())?'<span class="small muted">No documents</span>':''}</div>`}
+function attachField(id){return `<label class="field"><span class="lbl">Attach invoice / receipt (photo or PDF)</span><input id="${id}" type="file" accept="image/*,application/pdf" multiple style="padding:6px"></label>`}
+function docExpiry(){const t=today();return companyFiles().filter(f=>f.exp).map(f=>({f,d:daysBetween(t,f.exp)}))}
+function docForm(cat){openModal(`<div class="dlg-h"><h2>Add company document</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
+  <div class="fgrid"><label class="field"><span class="lbl">Document</span><select id="cd_c">${DOC_CATS.map(([k,l])=>`<option value="${k}" ${k===cat?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+   <label class="field"><span class="lbl">Title / number</span><input id="cd_t" placeholder="e.g. Licence 1234567, Ejari 2026"></label><label class="field" id="cd_xw"><span class="lbl">Expiry date</span><input id="cd_x" type="date"></label></div>
+  <label class="field"><span class="lbl">Files (photos or PDF, several pages allowed)</span><input id="cd_f" type="file" accept="image/*,application/pdf" multiple style="padding:6px"></label>
+  <p class="small muted" style="margin:0">You get a reminder 30 days before the expiry date.</p></div><div class="dlg-f"><button class="btn pri" id="cd_go">Upload</button></div>`,d=>{
+  const c=d.querySelector('#cd_c');const sx=()=>{d.querySelector('#cd_xw').style.display=(DOC_CATS.find(x=>x[0]===c.value)||[])[2]?'':'none'};c.onchange=sx;sx();
+  d.querySelector('#cd_go').onclick=async()=>{const fs=[...d.querySelector('#cd_f').files];if(!fs.length){toast('Choose the file.');return}const b=d.querySelector('#cd_go');b.disabled=true;
+    try{await attachFiles('',fs,{cat:c.value,title:d.querySelector('#cd_t').value.trim(),exp:d.querySelector('#cd_x').value||''});closeModal()}catch(x){b.disabled=false;fail(x)}}})}
+function companyDocsPanel(){const L=companyFiles();const t=today();
+  return `<div class="panel stack"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Company documents</h2>${canWrite()?'<button class="btn sm gold" data-a="docNew">+ Document</button>':''}</div>
+  ${L.length?`<div class="tbl-wrap"><table><tbody>${DOC_CATS.map(([k,l])=>{const fs=L.filter(f=>f.cat===k);if(!fs.length)return '';return fs.map((f,i)=>{const dd=f.exp?daysBetween(t,f.exp):null;
+     return `<tr><td>${i?'':`<b>${esc(l)}</b>`}<div class="small muted">${esc(f.title||'')}</div></td><td><span class="small" style="cursor:pointer;text-decoration:underline" data-a="openDoc" data-id="${f.id}">📎 ${esc(f.name)}</span> <span class="small muted">${kb(f.size)}</span></td><td class="small">${f.exp?`<span class="pill ${dd<0?'p-bad':dd<=30?'p-warn':'p-ok'}">${dd<0?'Expired':'Expires'} ${dstr(f.exp)}</span>`:''}</td><td class="r">${canWrite()?`<button class="btn sm ghost" data-a="delDoc" data-id="${f.id}">×</button>`:''}</td></tr>`}).join('')}).join('')}</tbody></table></div>`:'<p class="small muted" style="margin:0">Keep the trade licence, Ejari, MOA, owner IDs and tax certificates here, ready for the bank, the FTA and audits.</p>'}</div>`}
+function vatPackPanel(){const have=new Set(companyFiles().map(f=>f.cat));const t=today();
+  return `<div class="panel stack"><h2>VAT registration pack</h2><p class="small muted" style="margin:0">Documents usually asked for on EmaraTax (PDF uploads). Upload them here once and download them when you apply.</p>
+  ${VAT_PACK.map(k=>{const l=DOC_CATS.find(x=>x[0]===k)[1];const f=companyFiles().find(x=>x.cat===k);const exp=f&&f.exp&&f.exp<t;
+    return `<div class="tl" style="align-items:center"><span>${have.has(k)&&!exp?'<span class="pill p-ok">✓</span>':`<span class="pill ${exp?'p-bad':'p-warn'}">${exp?'expired':'missing'}</span>`} ${esc(l)}</span>${f?`<button class="btn sm ghost" data-a="openDoc" data-id="${f.id}">Open</button>`:canWrite()?`<button class="btn sm" data-a="docNew" data-v="${k}">Upload</button>`:''}</div>`}).join('')}
+  <div class="tl" style="align-items:center"><span><span class="pill p-ok">✓</span> Turnover statement, last 12 months (from the books)</span><button class="btn sm" data-a="turnoverPrint">Print</button></div>
+  <div class="tl" style="align-items:center"><span><span class="pill p-ok">✓</span> Sales invoices / POS reports as turnover evidence</span><button class="btn sm" data-a="go" data-v="pos">POS days</button></div>
+  <p class="small muted" style="margin:0">The FTA may ask for more (for example contracts or bank statements). After the certificate arrives: upload it here, set "Registered from" and the TRN in Company & Settings, and turn on VAT in the POS settings from the same date.</p></div>`}
 
 /* ---------- PAYMENT / RECEIPT VOUCHERS ---------- */
 function inWords(n){n=r2(Math.abs(n));const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],t=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
@@ -825,7 +881,7 @@ function vatTracker(){const t=today();const vt=vatTest(t);const mo=[];let m=addM
    <div class="small"><b>While not registered:</b> the POS must not charge VAT or print "Tax invoice", and VAT paid on supplier bills cannot be reclaimed, so the books treat it as part of the cost.</div>
    ${canOwner()?'<button class="btn" data-a="go" data-v="settings">We are now registered</button>':''}</div>
   <div class="panel"><h2>Sales by month</h2><table><tbody>${mo.map(x=>`<tr><td>${mname(x.m)}</td><td class="r">${fmt(x.v)}</td></tr>`).join('')}<tr class="tot"><td>Last 12 months</td><td class="r">${fmt(mo.reduce((s,x)=>s+x.v,0))}</td></tr></tbody></table>
-   <p class="small muted">Taxable supplies are counted without VAT. Sales of the cafe are all standard-rated, so the full turnover counts.</p></div></div>`}
+   <p class="small muted">Taxable supplies are counted without VAT. Sales of the cafe are all standard-rated, so the full turnover counts.</p></div>${vatPackPanel()}</div>`}
 RENDER.vat=function(){if(!vatRegd())return vatTracker();const ps=vatPeriods(10).filter(p=>p.to>=A.set.start);const p=curVatP();const v=vatReturn(p.from,p.to);const f=A.vat[p.key];const t=today();const due=vatDue(p);
   const changed=f&&f.boxes&&(Math.abs(f.boxes.b12-v.b12)>0.004||Math.abs(f.boxes.b13-v.b13)>0.004);const paid=f&&f.paid;
   const row=(k,l,x,noVat)=>`<tr><td class="num"><b>${k}</b></td><td>${l}</td><td class="r">${fmt(x.amt)}</td><td class="r">${noVat?'':fmt(x.vat)}</td><td class="r muted">0.00</td></tr>`;
@@ -1106,7 +1162,7 @@ RENDER.settings=function(){const s=A.set;const own=canOwner();const dis=own?'':'
    <div class="panel"><h2>POS expense categories</h2><p class="small muted" style="margin-top:0">Which account each Expenses category in the POS is booked to.</p><table><tbody>${cats.map(c=>`<tr><td>${esc(c)}</td><td><select data-expmap="${esc(c)}" ${dis}>${exps.map(a=>`<option value="${a.code}" ${a.code===expAcct(c)?'selected':''}>${a.code} ${esc(a.name)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
    <div class="panel stack"><h2>Access and backup</h2><div class="small">The owner and people with the <b>Accountant</b> role in the POS (Settings → Team) can open Accounts. Managers and staff cannot.</div>
     ${own&&Object.keys(A.users).length?`<table><tbody>${Object.values(A.users).filter(u=>['owner','accountant'].includes(u.role)).map(u=>`<tr><td>${esc(u.name||u.email)}</td><td class="small muted">${esc(u.email)}</td><td><span class="pill p-gold">${esc(u.role)}</span></td></tr>`).join('')}</tbody></table>`:''}
-    <div class="row"><button class="btn" data-a="backup">Save books backup (JSON)</button><a class="btn" href="index.html">Open the POS</a></div></div></div></div>`};
+    <div class="row"><button class="btn" data-a="backup">Save books backup (JSON)</button><a class="btn" href="index.html">Open the POS</a></div><p class="small muted" style="margin:0">The backup holds the figures and the list of documents; the documents themselves stay in the database.</p></div>${companyDocsPanel()}</div></div>`};
 
 /* ---------- form helpers ---------- */
 function payFromOpts(sel,moneyOnly){const ms=moneyAccts();return ms.map(a=>`<option value="${a.code}" ${a.code===sel?'selected':''}>${esc(a.name)}</option>`).join('')+
@@ -1153,7 +1209,7 @@ function outForm(){openModal(`<div class="dlg-h"><h2>Money out / supplier bill</
    <label class="field"><span class="lbl">Paid from</span><select id="o_f">${payFromOpts('1010')}</select></label></div>
   <label class="field"><span class="lbl">Description</span><input id="o_m" placeholder="e.g. Shop rent Q4, cheque 000123"></label>
   <label class="field"><span class="lbl">Link to document (optional)</span><input id="o_att" placeholder="Photo of the invoice in Google Drive"></label>
-  <label class="field"><span class="lbl">Received by (name, optional)</span><input id="o_rb"></label>
+  <div class="fgrid"><label class="field"><span class="lbl">Received by (name, optional)</span><input id="o_rb"></label>${attachField('o_files')}</div>
   <div class="tl small" id="o_sum"></div>${payeeList()}<label class="row small"><input type="checkbox" id="o_pr"> Print the payment voucher after saving</label></div><div class="dlg-f"><button class="btn pri" id="o_go">Save</button></div>`,d=>{
   const build=()=>{const A0=r2(+d.querySelector('#o_amt').value||0);const v=d.querySelector('#o_v').value;const a=d.querySelector('#o_a').value;const payee=d.querySelector('#o_p').value.trim();const pf=d.querySelector('#o_f').value;
     if(v==='P'){const vat=r2(A0*rate()/(100+rate()));return{vat,net:r2(A0-vat),lines:[{a,dr:r2(A0-vat),cr:0,vb:'P'},{a:'1300',dr:vat,cr:0,vb:'P'},payFromLine(pf,A0,payee)]}}
@@ -1164,7 +1220,7 @@ function outForm(){openModal(`<div class="dlg-h"><h2>Money out / supplier bill</
   d.querySelector('#o_go').onclick=async()=>{const b=build();const dt=d.querySelector('#o_d').value;if(!dateGuard(dt))return;if(!(b.net>0)){toast('Enter the amount.');return}
     if(d.querySelector('#o_v').value==='P'&&!d.querySelector('#o_t').value.trim()&&!d.dataset.warned){d.dataset.warned=1;toast('No supplier TRN: VAT is only recoverable with a valid tax invoice. Tap Save again to keep it.');return}
     const payee=d.querySelector('#o_p').value.trim();const pc=partyCode(payee);b.lines.forEach(l=>{if(!l.p&&pc&&l.a!=='1300'&&l.a!=='2100')l.d=payee});
-    try{await saveEntry({src:'out',date:dt,memo:d.querySelector('#o_m').value.trim()||('Payment to '+(payee||'supplier')),ref:d.querySelector('#o_r').value.trim(),payee,trn:d.querySelector('#o_t').value.trim(),att:d.querySelector('#o_att').value.trim(),recvBy:d.querySelector('#o_rb').value.trim(),lines:b.lines}).then(e=>{const pr=d.querySelector('#o_pr').checked;closeModal();toast('Saved');if(pr)printVoucher(e)})}catch(x){fail(x)}}})}
+    try{await saveEntry({src:'out',date:dt,memo:d.querySelector('#o_m').value.trim()||('Payment to '+(payee||'supplier')),ref:d.querySelector('#o_r').value.trim(),payee,trn:d.querySelector('#o_t').value.trim(),att:d.querySelector('#o_att').value.trim(),recvBy:d.querySelector('#o_rb').value.trim(),lines:b.lines}).then(async e=>{const pr=d.querySelector('#o_pr').checked;const upl=[...d.querySelector('#o_files').files];closeModal();toast('Saved');if(upl.length){try{await attachFiles(e.id,upl)}catch(x){fail(x)}}if(pr)printVoucher(e)})}catch(x){fail(x)}}})}
 
 /* ---------- money in ---------- */
 function inForm(){openModal(`<div class="dlg-h"><h2>Money in</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
@@ -1230,7 +1286,7 @@ async function paySupForm(p,amt){const owed=Object.entries(partyBalances('2000',
   <div class="fgrid"><label class="field" style="grid-column:1/-1"><span class="lbl">Being payment for (printed on the voucher)</span><input id="sp_memo" placeholder="e.g. 50% advance for gas pipeline and equipment installation, quotation Q-2211"></label>
    <label class="field" style="grid-column:1/-1"><span class="lbl">More details (optional)</span><textarea id="sp_det" rows="3" placeholder="Scope of work, delivery terms, balance due on completion…"></textarea></label>
    <label class="field"><span class="lbl">Supplier invoice / quotation no.</span><input id="sp_inv"></label><label class="field"><span class="lbl">Supplier TRN</span><input id="sp_trn" inputmode="numeric"></label>
-   <label class="field"><span class="lbl">Received by (name)</span><input id="sp_rb" placeholder="Person who collected the cheque or cash"></label><label class="field"><span class="lbl">Link to document</span><input id="sp_att" placeholder="Invoice or quotation in Google Drive"></label></div>
+   <label class="field"><span class="lbl">Received by (name)</span><input id="sp_rb" placeholder="Person who collected the cheque or cash"></label><label class="field"><span class="lbl">Link to document</span><input id="sp_att" placeholder="Invoice or quotation in Google Drive"></label>${attachField('sp_files')}</div>
   <label class="row small"><input type="checkbox" id="sp_pr" checked> Print the payment voucher after saving</label></div><div class="dlg-f"><button class="btn pri" id="sp_go">Save payment</button></div>`,d=>{
   const pick=()=>{const k=d.querySelector('#sp_p').value;d.querySelector('#sp_n').style.display=k==='_new'?'':'none';const bills=pos.filter(x=>'s:'+x.sup===k).sort((a,b)=>a.date.localeCompare(b.date));const posT=r2(bills.reduce((s,x)=>s+(+x.total||0),0));const other=r2(bal(k)-posT);
     const prev=manualEntries().filter(e=>e.src==='supp'&&e.lines.some(l=>l.a==='2000'&&l.p===k));const prevT=r2(prev.reduce((s,e)=>s+e.lines.filter(l=>l.a==='2000'&&l.p===k).reduce((x,l)=>x+l.dr,0),0));
@@ -1251,7 +1307,7 @@ async function paySupForm(p,amt){const owed=Object.entries(partyBalances('2000',
       const extra={method:m,chqDate:m==='cheque'?d.querySelector('#sp_cd').value:'',det:q('#sp_det'),recvBy:q('#sp_rb'),trn:q('#sp_trn'),att:q('#sp_att'),payee:partyName(k),kind:adv?'advance':'payment',inv:q('#sp_inv'),bills:sel.map(x=>({date:x.date,inv:x.inv||'',total:r2(+x.total||0)}))};
       let saved=null;
       if(oa>0){const acc={bank:'1010',cheque:'1010',card:'1010',cash:'1000',cashout:'2300'}[m];saved=await saveEntry(Object.assign({src:'supp',date:dt,ref:ref||q('#sp_inv'),memo,lines:[{a:'2000',dr:oa,cr:0,p:k},{a:acc,dr:0,cr:oa}]},extra))}
-      const doPrint=d.querySelector('#sp_pr').checked;
+      const doPrint=d.querySelector('#sp_pr').checked;const upl=[...d.querySelector('#sp_files').files];if(saved&&upl.length){try{await attachFiles(saved.id,upl)}catch(x){fail(x)}}
       closeModal();if(doPrint){const tot=r2(sel.reduce((s,x)=>s+(+x.total||0),0));const v=saved||{no:'',date:dt,ts:Date.now(),by:who(),ref,memo,lines:[]};
         if(!saved||sel.length){const acc={bank:'1010',cheque:'1010',card:'1010',cash:'1000',cashout:'2300'}[m];v.lines=[{a:'2000',dr:r2(tot+oa),cr:0,p:k,d:sel.length?'POS bills '+sel.map(x=>x.inv||dstr(x.date)).join(', '):''},{a:acc,dr:0,cr:r2(tot+oa)}];v.no=saved?saved.no:'POS bills';}
         printVoucher(Object.assign({},extra,v,{id:saved?saved.id:'tmp'}))}toast(sel.length?`${sel.length} POS bill${sel.length>1?'s':''} marked paid`+(oa>0?' and '+aed(oa)+' paid':''):'Payment saved');if(sel.length)syncPos(dt,dt,true)}
@@ -1284,6 +1340,13 @@ const ACT={
   rp:d=>{UI.rp=d.v;const r=rangeFor(d.v);if(d.v==='custom'&&!UI.rFrom){UI.rFrom=r.from;UI.rTo=r.to}paint()},rep:d=>{UI.rep=d.v;paint()},
   viewEntry:d=>viewEntry(d.id),printEntry:d=>{const e=entryById(d.id);if(e)printVoucher(e)},
   voidEntry:d=>{const e=entryById(d.id);if(!e)return;openModal(`<div class="dlg-h"><h2>Void ${esc(e.no)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b"><p style="margin:0">The entry stays in the audit trail but no longer counts in any balance.</p><label class="field"><span class="lbl">Reason</span><input id="vw" placeholder="e.g. entered twice"></label></div><div class="dlg-f"><button class="btn danger" id="vgo">Void entry</button></div>`,dd=>{dd.querySelector('#vgo').onclick=async()=>{const w=dd.querySelector('#vw').value.trim();if(!w){toast('Give a reason.');return}try{await voidEntry(e,w);closeModal();toast('Entry voided')}catch(x){fail(x)}}})},
+  openDoc:d=>openDoc(d.id),delDoc:d=>{const eid=d.e;delDoc(d.id,eid?()=>viewEntry(eid):null)},
+  attachTo:async d=>{const fs=await pickFiles(true);if(!fs.length)return;try{await attachFiles(d.id,fs);setTimeout(()=>viewEntry(d.id),150)}catch(x){fail(x)}},
+  docNew:d=>docForm(d.v),
+  turnoverPrint:()=>{const t=today();let m=addMonths(firstOfMonth(),-12);const rows=[];let T=0;for(let i=0;i<12;i++){const p=plData(m,monthEnd(m));const v=r2(p.rev+p.oinc);T+=v;rows.push(`<tr><td>${MONTHS[+m.slice(5,7)-1]} ${m.slice(0,4)}</td><td class="r">${fmt(v)}</td></tr>`);m=addMonths(m,1)}
+    const vt=vatTest(t);printReport('Turnover statement','Taxable supplies for VAT registration',`<p>Taxable supplies (standard-rated sales, excluding VAT) of ${esc(A.set.legal)}${A.set.licence?', trade licence '+esc(A.set.licence):''}, for the 12 complete months before ${dstr(firstOfMonth())}, from the books of account:</p>`+
+     tblHtml(['Month',{t:'Taxable supplies (AED)',r:1}],rows.concat([`<tr class="tot"><td>Total, 12 months</td><td class="r">${fmt(T)}</td></tr>`,`<tr><td>Rolling 12 months to ${dstr(t)}</td><td class="r">${fmt(vt.total)}</td></tr>`,`<tr><td>Expected taxable supplies in the next 30 days</td><td class="r">${fmt(vt.next30)}</td></tr>`]))+
+     `<p style="font-size:9pt">Mandatory registration threshold AED 375,000; voluntary threshold AED 187,500 (Federal Decree-Law No. 8 of 2017 on VAT, Articles 13 and 17). All supplies of the cafe are standard-rated food and beverage sales in ${esc(A.set.emirate)}. Figures before ${dstr(A.set.start)} are not in these books.</p>`,{sig:1})},
   vDetails:d=>{const e=entryById(d.id);if(!e)return;openModal(`<div class="dlg-h"><h2>Voucher details · ${esc(e.no)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
     <p class="small muted" style="margin:0">Details printed on the voucher. Amounts and accounts stay as they are.</p>
     <label class="field"><span class="lbl">Being payment for</span><input id="vd_m" value="${esc(e.memo||'')}"></label><label class="field"><span class="lbl">More details</span><textarea id="vd_d" rows="4">${esc(e.det||'')}</textarea></label>
@@ -1337,7 +1400,7 @@ const ACT={
   auditCsv:()=>{const rows=[['When','Who','What','Entry','Entry date','Amount']];manualEntries(true).forEach(e=>{rows.push([dtstr(e.ts),e.by,'Created',e.no,e.date,entryTotal(e)]);if(e.void)rows.push([dtstr(e.voidTs),e.voidBy,'Voided: '+(e.voidWhy||''),e.no,e.date,entryTotal(e)])});saveFile('audit-trail.csv',csv(rows))},
   setLock:async()=>{const v=$('#s_lock').value;try{await DB.doc('acc/set').mergeSet({lock:v,lockM:lockMOf(v)});toast(v?'Locked up to '+dstr(v):'Unlocked')}catch(x){fail(x)}},
   lockVat:async d=>{try{await DB.doc('acc/set').mergeSet({lock:d.v,lockM:lockMOf(d.v)});toast('Locked up to '+dstr(d.v))}catch(x){fail(x)}},
-  backup:()=>saveFile(`wahid-karak-books-${today()}.json`,JSON.stringify({app:'wahid-karak-accounts',v:1,at:new Date().toISOString(),set:A.set,coa:A.coa,journals:A.jm,posDays:A.pos,fa:A.fa,emp:A.emp,pp:A.pp,rec:A.rec,vat:A.vat,ct:A.ct},null,1))
+  backup:()=>saveFile(`wahid-karak-books-${today()}.json`,JSON.stringify({app:'wahid-karak-accounts',v:1,at:new Date().toISOString(),set:A.set,coa:A.coa,journals:A.jm,posDays:A.pos,fa:A.fa,emp:A.emp,pp:A.pp,files:A.files,rec:A.rec,vat:A.vat,ct:A.ct},null,1))
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const fn=ACT[el.dataset.a];if(fn){e.preventDefault();fn(el.dataset,el)}});
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(!k)return;UI[k]=e.target.value;const id=e.target.id,pos=e.target.selectionStart;
@@ -1360,7 +1423,7 @@ function subscribe(){const err=e=>{console.warn(e);if(e&&e.code==='permission-de
       const ls=lsGet('wk_acc_sync',null);if(ls){A.sync.last=ls.last;A.sync.changedLocked=ls.changed||[]}}
     bump();schedule();if(autoLoaded()&&!autoKick){autoKick=true;setTimeout(autoPost,1200)}if(A.ready&&!autoSynced&&A.set.start&&canWrite()){autoSynced=true;setTimeout(()=>syncPos(A.set.start>addDays(today(),-62)?A.set.start:addDays(today(),-62),today(),true),300)}};
   DB.doc('acc/set').onSnapshot(s=>{A.set=Object.assign(clone(SET_DEF),{trn:A.posSet.trn||''},s.data()||{});done('set')},err);
-  ['coa','fa','emp','pp','rec','vat','ct'].forEach(k=>DB.doc('acc/'+k).onSnapshot(s=>{A[k]=s.data()||{};done(k)},err));
+  ['coa','fa','emp','pp','files','rec','vat','ct'].forEach(k=>DB.doc('acc/'+k).onSnapshot(s=>{A[k]=s.data()||{};done(k)},err));
   DB.collection('accj').onSnapshot(q=>{const m={};q.docs.forEach(d=>{const o=(d.data()||{}).o||{};for(const id in o)if(o[id]&&o[id].lines)m[id]=Object.assign({id},o[id])});A.jm=m;done('j')},err);
   DB.collection('accpos').onSnapshot(q=>{const m={};q.docs.forEach(d=>{const x=d.data();if(x&&x.date)m[x.date]=x});A.pos=m;done('pos')},err);
   DB.doc('cfg/settings').onSnapshot(s=>{A.posSet=s.data()||{};done('ps')},()=>{});
