@@ -37,6 +37,16 @@ h2{font-size:14px;font-weight:800;color:var(--plum)}
 h3{font-size:13px;font-weight:800;color:var(--plum)}
 .num,.r,td.n{font-variant-numeric:tabular-nums}
 td.num{white-space:nowrap}
+.ss{position:relative;width:100%;min-width:0}.ss-native{display:none!important}
+.ss-in{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px;text-overflow:ellipsis}
+.ss.open .ss-in{border-color:var(--gold);outline:2px solid color-mix(in srgb,var(--gold) 35%,transparent);background-image:none}
+.ss-list{display:none;position:absolute;z-index:70;left:0;right:0;min-width:260px;top:calc(100% + 4px);max-height:300px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(38,18,63,.18);padding:4px}
+.ss.open .ss-list{display:block}
+.ss-g{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 10px 3px}
+.ss-it{padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13px;line-height:1.3}
+.ss-it.on{background:var(--gold-2)}.ss-it.sel{font-weight:700;color:var(--plum)}
+.ss-kw{float:right;font-size:10.5px;color:var(--goldtxt);background:var(--gold-2);border-radius:10px;padding:0 6px;margin-left:6px}
+.ss-empty{padding:10px;color:var(--muted);font-size:12.5px}
 tr.odd td{background:var(--gold-2)}tr.odd:hover td{background:color-mix(in srgb,var(--gold-2) 70%,var(--gold) 12%)}
 .oddtag{display:inline-block;font-size:10.5px;font-weight:800;color:var(--goldtxt);background:var(--gold-2);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);border-radius:20px;padding:1px 7px;margin-left:6px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
 .nav.odd .num{color:var(--bad);font-weight:800}
@@ -261,6 +271,47 @@ function openModal(html,bind,wide){const m=$('#modal');m.className=wide==='cfm'?
   if(DRILL.length&&wide!=='cfm'){const h=m.querySelector('.dlg-h');if(h){const bb=document.createElement('button');bb.className='btn ghost';bb.textContent='← Back';bb.style.marginRight='4px';bb.onclick=()=>{const f=DRILL.pop();f&&f()};h.insertBefore(bb,h.firstChild)}}
   m.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);m.onclick=e=>{if(e.target===m)closeModal()};if(bind)bind(m.querySelector('.dlg'));
   const f=m.querySelector('input:not([type=checkbox]),select');if(f&&matchMedia('(pointer:fine)').matches)setTimeout(()=>f.focus(),30)}
+/* ---------- SEARCHABLE PICKERS: any long list (accounts, suppliers, staff) becomes type-to-search ---------- */
+const ACC_KW={'1000':'till drawer cash','1005':'petty cash','1010':'bank current account transfer cheque','1020':'card visa mastercard pos terminal settlement','1030':'delivery boy rider cash','1040':'deposit takings','1100':'customer khata credit receivable','1110':'talabat deliveroo careem noon keeta platform','1120':'staff advance loan shortage','1150':'prepaid advance rent insurance licence','1160':'deposit security refundable dewa rent','1200':'stock inventory materials','1300':'input vat recoverable',
+ '1500':'kitchen equipment machine fridge chiller boiler oven gas stove','1510':'furniture fittings tables chairs counter','1520':'vehicle car bike motorcycle','1530':'computer laptop pos printer tablet hardware','1540':'fit out fitout leasehold improvement shop interior signage partition','1550':'advance supplier capital work installation',
+ '2000':'supplier payable creditor','2010':'accrued expense accrual','2020':'salary payable wages owed','2100':'output vat','2110':'vat payable fta','2200':'corporate tax payable','2300':'owner shareholder partner loan personal paid by owner','2600':'bank loan',
+ '3000':'share capital','3100':'retained earnings','3200':'drawings dividend owner withdrawal','3900':'opening balance equity',
+ '4000':'sales revenue counter takeaway','4010':'talabat deliveroo careem platform sales','4900':'other income','4910':'gain sale of asset disposal',
+ '5000':'cost of goods materials milk tea sugar ingredients food purchases','5010':'packaging cups lids bags containers','5020':'wastage expired damaged stock count',
+ '6000':'salary basic wages','6001':'transport allowance phone allowance other allowance','6002':'overtime bonus incentive','6003':'housing allowance hra accommodation allowance','6004':'food allowance meal','6010':'visa emirates id medical insurance labour card accommodation ticket uniform mohre immigration',
+ '6020':'gratuity end of service eosb','6100':'supplies consumables cleaning tissue detergent','6200':'rent shop lease','6210':'lease premium key money previous tenant','6300':'dewa electricity water','6310':'gas lpg cylinder','6320':'phone mobile internet du etisalat e&','6400':'repair maintenance ac plumber electrician service',
+ '6500':'licence trade license ded dubai economy approval trade name moa notary ejari municipality civil defence establishment card government fee typing','6600':'commission talabat deliveroo careem platform','6610':'card fee bank merchant mdr','6620':'marketing advertising instagram flyer printing promotion','6700':'bank charges fee','6800':'depreciation','6900':'general misc sundry','6910':'entertainment guest hospitality','6920':'fine penalty violation','6930':'bad debt write off','6950':'cash over short','6990':'rounding','7000':'interest','8000':'corporate tax'};
+const RECENT_KEY='wk_recent_acc';
+const recentAcc=()=>{try{return JSON.parse(localStorage.getItem(RECENT_KEY)||'[]')}catch(e){return []}};
+function enhanceSelect(sel){if(sel.dataset.ss||sel.multiple||sel.options.length<9||sel.classList.contains('nosearch')||sel.closest('.seg'))return;sel.dataset.ss=1;
+  const isAcc=[...sel.options].filter(o=>/^\d{4}$/.test(o.value)).length>=sel.options.length/2;
+  const w=document.createElement('div');w.className='ss';sel.parentNode.insertBefore(w,sel);w.appendChild(sel);sel.classList.add('ss-native');
+  const inp=document.createElement('input');inp.type='text';inp.className='ss-in';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('aria-label','Search');if(sel.disabled)inp.disabled=true;
+  const list=document.createElement('div');list.className='ss-list';list.setAttribute('role','listbox');w.append(inp,list);
+  const label=()=>{const o=sel.options[sel.selectedIndex];inp.value=o?o.text.replace(/\s+/g,' ').trim():'';inp.placeholder=isAcc?'Type to search: e.g. visa, dewa, 6500':'Type to search…'};label();
+  const all=()=>[...sel.options].map((o,i)=>({i,o,t:o.text.replace(/\s+/g,' ').trim(),v:o.value,g:o.parentNode.tagName==='OPTGROUP'?o.parentNode.label:''}));
+  let cur=[],hi=0;
+  const render=q=>{const ws=q.toLowerCase().split(/\s+/).filter(Boolean);const items=all().filter(x=>!x.o.disabled);
+    if(!ws.length){const rc=isAcc?recentAcc().map(c=>items.find(x=>x.v===c)).filter(Boolean):[];cur=rc.map(x=>Object.assign({},x,{g:'Recently used'})).concat(items)}
+    else cur=items.filter(x=>{const h=(x.v+' '+x.t+' '+x.g+' '+(ACC_KW[x.v]||'')).toLowerCase();return ws.every(w=>h.includes(w))}).sort((a,b)=>(b.t.toLowerCase().includes(ws[0])-a.t.toLowerCase().includes(ws[0]))||(b.v.startsWith(ws[0])-a.v.startsWith(ws[0])));
+    hi=Math.max(0,cur.findIndex(x=>x.i===sel.selectedIndex));if(ws.length)hi=0;let g0=null;
+    list.innerHTML=cur.slice(0,120).map((x,k)=>{const head=x.g&&x.g!==g0?`<div class="ss-g">${esc(x.g)}</div>`:'';g0=x.g;return head+`<div class="ss-it ${k===hi?'on':''} ${x.i===sel.selectedIndex?'sel':''}" data-k="${k}" role="option">${esc(x.t)}${ws.length&&ACC_KW[x.v]&&!x.t.toLowerCase().includes(ws[0])&&!x.v.startsWith(ws[0])?`<span class="ss-kw">${esc(ws[0])}</span>`:''}</div>`}).join('')||'<div class="ss-empty">No match. Try another word or the account number.</div>';
+    const on=list.querySelector('.ss-it.on');if(on)on.scrollIntoView({block:'nearest'})};
+  const open=()=>{if(sel.disabled)return;w.classList.add('open');render('');inp.select()};
+  const close=()=>{w.classList.remove('open');label()};
+  const pick=x=>{sel.selectedIndex=x.i;if(isAcc&&/^\d{4}$/.test(x.v)){const r=recentAcc().filter(c=>c!==x.v);r.unshift(x.v);try{localStorage.setItem(RECENT_KEY,JSON.stringify(r.slice(0,6)))}catch(e){}}
+    close();sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}))};
+  inp.addEventListener('focus',open);inp.addEventListener('click',()=>{if(!w.classList.contains('open'))open()});
+  inp.addEventListener('input',()=>{w.classList.add('open');render(inp.value)});
+  inp.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!w.classList.contains('open')){open();return}hi=Math.max(0,Math.min(cur.length-1,hi+(e.key==='ArrowDown'?1:-1)));list.querySelectorAll('.ss-it').forEach((n,k)=>n.classList.toggle('on',k===hi));const on=list.querySelector('.ss-it.on');if(on)on.scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'){e.preventDefault();if(cur[hi])pick(cur[hi])}else if(e.key==='Escape'){e.stopPropagation();close();inp.blur()}else if(e.key==='Tab'){if(w.classList.contains('open')&&inp.value&&cur[hi]&&inp.value!==(sel.options[sel.selectedIndex]||{}).text)pick(cur[hi]);else close()}});
+  list.addEventListener('mousedown',e=>{const it=e.target.closest('.ss-it');if(!it)return;e.preventDefault();pick(cur[+it.dataset.k])});
+  inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)close()},120));
+  sel.addEventListener('change',label);
+  new MutationObserver(()=>{label();inp.disabled=sel.disabled}).observe(sel,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']})}
+function enhanceAll(root){if(root)root.querySelectorAll('select').forEach(enhanceSelect)}
+new MutationObserver(()=>enhanceAll(document.getElementById('modal'))).observe(document.getElementById('modal'),{childList:true,subtree:true});
+new MutationObserver(()=>enhanceAll(document.getElementById('view'))).observe(document.getElementById('view'),{childList:true});
 function closeModal(){DRILL.length=0;$('#modal').innerHTML='';if(A.ready)schedule()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)closeModal()});
 function confirmBox(title,msg,ok,fn,danger){openModal(`<div class="dlg-h"><h2>${esc(title)}</h2></div><div class="dlg-b"><p style="margin:0">${msg}</p></div><div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn ${danger?'danger':'pri'}" id="okb">${esc(ok)}</button></div>`,d=>{d.querySelector('#okb').onclick=async()=>{d.querySelector('#okb').disabled=true;try{await fn();closeModal()}catch(e){fail(e);d.querySelector('#okb').disabled=false}}},'cfm')}
