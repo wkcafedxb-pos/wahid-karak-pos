@@ -293,7 +293,7 @@ function enhanceSelect(sel){if(sel.dataset.ss||sel.multiple||sel.options.length<
   const all=()=>[...sel.options].map((o,i)=>({i,o,t:o.text.replace(/\s+/g,' ').trim(),v:o.value,g:o.parentNode.tagName==='OPTGROUP'?o.parentNode.label:''}));
   let cur=[],hi=0;
   const render=q=>{const ws=q.toLowerCase().split(/\s+/).filter(Boolean);const items=all().filter(x=>!x.o.disabled);
-    if(!ws.length){const rc=isAcc?recentAcc().map(c=>items.find(x=>x.v===c)).filter(Boolean):[];cur=rc.map(x=>Object.assign({},x,{g:'Recently used'})).concat(items)}
+    if(!ws.length){const rc=isAcc?recentAcc().map(c=>items.find(x=>x.v===c)).filter(Boolean):[];cur=rc.map(x=>Object.assign({},x,{g:'Recently used'})).concat(rc.length?items.map(x=>x.g?x:Object.assign({},x,{g:'All accounts'})):items)}
     else cur=items.filter(x=>{const h=(x.v+' '+x.t+' '+x.g+' '+(ACC_KW[x.v]||'')).toLowerCase();return ws.every(w=>h.includes(w))}).sort((a,b)=>(b.t.toLowerCase().includes(ws[0])-a.t.toLowerCase().includes(ws[0]))||(b.v.startsWith(ws[0])-a.v.startsWith(ws[0])));
     hi=Math.max(0,cur.findIndex(x=>x.i===sel.selectedIndex));if(ws.length)hi=0;let g0=null;
     list.innerHTML=cur.slice(0,120).map((x,k)=>{const head=x.g&&x.g!==g0?`<div class="ss-g">${esc(x.g)}</div>`:'';g0=x.g;return head+`<div class="ss-it ${k===hi?'on':''} ${x.i===sel.selectedIndex?'sel':''}" data-k="${k}" role="option">${esc(x.t)}${ws.length&&ACC_KW[x.v]&&!x.t.toLowerCase().includes(ws[0])&&!x.v.startsWith(ws[0])?`<span class="ss-kw">${esc(ws[0])}</span>`:''}</div>`}).join('')||'<div class="ss-empty">No match. Try another word or the account number.</div>';
