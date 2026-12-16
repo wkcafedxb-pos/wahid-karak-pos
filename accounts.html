@@ -37,6 +37,7 @@ h2{font-size:14px;font-weight:800;color:var(--plum)}
 h3{font-size:13px;font-weight:800;color:var(--plum)}
 .num,.r,td.n{font-variant-numeric:tabular-nums}
 td.num{white-space:nowrap}
+.btn.busy{opacity:.6;pointer-events:none}
 .ss{position:relative;width:100%;min-width:0}.ss-native{display:none!important}
 .ss-in{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px;text-overflow:ellipsis}
 .ss.open .ss-in{border-color:var(--gold);outline:2px solid color-mix(in srgb,var(--gold) 35%,transparent);background-image:none}
@@ -311,6 +312,8 @@ function enhanceSelect(sel){if(sel.dataset.ss||sel.multiple||sel.options.length<
   new MutationObserver(()=>{label();inp.disabled=sel.disabled}).observe(sel,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']})}
 function enhanceAll(root){if(root)root.querySelectorAll('select').forEach(enhanceSelect)}
 new MutationObserver(()=>enhanceAll(document.getElementById('modal'))).observe(document.getElementById('modal'),{childList:true,subtree:true});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#modal .dlg-f .btn.pri, #modal .dlg-f .btn.danger');if(!b)return;
+  if(b.dataset.busy){e.preventDefault();e.stopImmediatePropagation();return}b.dataset.busy='1';const t0=b.textContent;b.classList.add('busy');setTimeout(()=>{if(b.isConnected){delete b.dataset.busy;b.classList.remove('busy')}},2500)},true);
 new MutationObserver(()=>enhanceAll(document.getElementById('view'))).observe(document.getElementById('view'),{childList:true});
 document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='accQ'&&e.key==='Enter'){const b=document.querySelector('#view [data-a=openLedger]');if(b){e.preventDefault();UI.ledQ='';b.click()}}});
 function closeModal(){DRILL.length=0;$('#modal').innerHTML='';if(A.ready)schedule()}
@@ -444,16 +447,20 @@ function checkLines(lines){const dr=r2(lines.reduce((s,l)=>s+(+l.dr||0),0)),cr=r
 function nextNo(k,prefix){const y=k.slice(0,4);let m=0;manualEntries(true).forEach(e=>{const x=String(e.no||'');if(x.startsWith(prefix+'-'+y+'-')){const n=+x.split('-').pop();if(n>m)m=n}});return `${prefix}-${y}-${String(m+1).padStart(4,'0')}`}
 const SRC_N={pos:'POS day',man:'Journal',ob:'Opening balances',out:'Payment / bill',in:'Money in',xfer:'Transfer',card:'Card settlement',plat:'Platform payout',dep:'Depreciation',fa:'Asset',disp:'Asset disposal',pay:'Payroll',payp:'Salary payment',eosb:'Gratuity provision',ppa:'Prepayments released',vat:'VAT return',vatp:'VAT payment',ct:'Corporate tax',supp:'Supplier payment',custr:'Customer receipt'};
 const SRC_PREFIX={man:'JV',ob:'OB',out:'PV',in:'RV',xfer:'TR',card:'CS',plat:'PP',dep:'DEP',fa:'FA',disp:'FA',pay:'PAY',payp:'PAY',eosb:'EOS',ppa:'PPA',vat:'VAT',vatp:'VAT',ct:'CT',supp:'PV',custr:'RV'};
+const RECENT_SAVES=new Map();
 async function saveEntry(e){if(!canWrite())throw{code:'permission-denied'};
   e.lines=e.lines.map(l=>{const o={a:l.a,dr:r2(l.dr),cr:r2(l.cr)};if(l.p)o.p=l.p;if(l.vb)o.vb=l.vb;if(l.d)o.d=String(l.d).slice(0,120);if(l.k)o.k=l.k;return o}).filter(l=>l.dr||l.cr);
   const c=checkLines(e.lines);if(!c.ok)throw{message:`Debits ${fmt(c.dr)} and credits ${fmt(c.cr)} must be equal and more than zero.`};
   if(isLocked(e.date))throw{message:`${dstr(e.date)} is in a locked period (locked up to ${dstr(A.set.lock)}).`};
   if(!vatOn(e.date)&&!['vat','vatp'].includes(e.src)&&e.lines.some(l=>l.a==='1300'||l.vb==='P'||l.vb==='R')){const iv=r2(e.lines.filter(l=>l.a==='1300'&&l.vb!=='R').reduce((s,l)=>s+(+l.dr||0)-(+l.cr||0),0));if(iv)e.vatPaid=iv;e.lines=foldVat(e.lines)}
-  const isNew=!e.id||e.fresh;delete e.fresh;if(isNew){e.id=e.id||uid('j');e.ts=Date.now();e.by=who();e.no=e.no||nextNo(e.date,SRC_PREFIX[e.src]||'JV')}
+  const isNew=!e.id||e.fresh;
+  if(isNew&&!e.auto){const fp=JSON.stringify([e.src,e.date,e.memo||'',e.ref||'',(e.lines||[]).map(l=>[l.a,+l.dr||0,+l.cr||0,l.p||''])]);const now=Date.now();RECENT_SAVES.forEach((v,k)=>{if(now-v.t>8000)RECENT_SAVES.delete(k)});
+    if(RECENT_SAVES.has(fp)){toast('Already saved');return RECENT_SAVES.get(fp).e}RECENT_SAVES.set(fp,{t:now,e})}
+  delete e.fresh;if(isNew){e.id=e.id||uid('j');e.ts=Date.now();e.by=who();e.no=e.no||nextNo(e.date,SRC_PREFIX[e.src]||'JV')}
   else{const old=A.jm[e.id];const mvd=old&&old.date.slice(0,7)!==e.date.slice(0,7);if(mvd){await DB.doc('accj/'+old.date.slice(0,7)).mergeSet({o:{[e.id]:{void:true,moved:e.date,voidTs:Date.now(),voidBy:who(),voidWhy:'Moved to '+e.date}}})}
     e.hist=Object.assign({},(old&&old.hist)||{},{[uid('h')]:{ts:Date.now(),by:who(),what:mvd?'Edited and moved from '+dstr(old.date)+' to '+dstr(e.date):'Edited'}});e.ets=Date.now()}
   if(!e.void){e.void=false;e.moved='';e.voidWhy=e.voidWhy||''}
-  const m=e.date.slice(0,7);await DB.doc('accj/'+m).mergeSet({m,o:{[e.id]:clone(e)}});return e}
+  const m=e.date.slice(0,7);try{await DB.doc('accj/'+m).mergeSet({m,o:{[e.id]:clone(e)}})}catch(x){RECENT_SAVES.forEach((v,k)=>{if(v.e===e)RECENT_SAVES.delete(k)});throw x}return e}
 async function voidEntry(e,why){if(isLocked(e.date))throw{message:'That period is locked.'};
   await DB.doc('accj/'+e.date.slice(0,7)).mergeSet({o:{[e.id]:{void:true,voidTs:Date.now(),voidBy:who(),voidWhy:why||''}}})}
 const who=()=>(A.user&&(A.user.email||'').split('@')[0])||'demo';
