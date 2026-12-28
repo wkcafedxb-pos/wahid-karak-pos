@@ -452,12 +452,16 @@ function itemCost(it,dep){if(!it)return 0;dep=dep||0;const rc=it.recipe||{};cons
 /* materials used by one of this item, including the items inside a combo */
 function effRecipe(it,dep){const out={};if(!it)return out;dep=dep||0;const rc=it.recipe||{};for(const k in rc)if(+rc[k]>0)out[k]=(out[k]||0)+(+rc[k]);
   const cb=it.combo||{};if(dep<3)for(const k in cb){if(k==='_ch')continue;const q=+cb[k]||0;const sub=S.menu.items[k];if(q<=0||!sub||sub.del)continue;const r=effRecipe(sub,dep+1);for(const m in r)out[m]=(out[m]||0)+r[m]*q}return out}
-function lineRecipe(l){const it=S.menu.items[l.i];const out=effRecipe(it);for(const c of l.cx||[]){const r=effRecipe(S.menu.items[c]);for(const k in r)out[k]=(out[k]||0)+r[k]}return out}
+function lineRecipe(l,type){const it=S.menu.items[l.i];const out=effRecipe(it);for(const c of l.cx||[]){const r=effRecipe(S.menu.items[c]);for(const k in r)out[k]=(out[k]||0)+r[k]}
+  if(type==='dine')for(const k in out){const v=S.inv.items[k];if(v&&v.pack)delete out[k]}return out}
+/* packing materials (cups, lids, boxes, bags) are only used for takeaway, car and delivery orders */
+function lineCost(l,type){const rc=lineRecipe(l,type);const it=S.menu.items[l.i];let c=0,any=false;for(const k in rc){const v=S.inv.items[k];if(v){c+=rc[k]*(+v.cost||0);any=true}}
+  if(!any)return r2(itemCost(it)+(l.cx||[]).reduce((a,x)=>a+itemCost(S.menu.items[x]),0));return r2(c+(+(it&&it.pack)||0))}
 const comboCh=it=>((it&&it.combo&&it.combo._ch)||[]).filter(g=>g&&Object.keys(g.o||{}).some(k=>S.menu.items[k]&&!S.menu.items[k].del));
 const isCombo=it=>!!(it&&it.combo&&(comboCh(it).length||Object.keys(it.combo).some(k=>k!=='_ch'&&+it.combo[k]>0&&S.menu.items[k]&&!S.menu.items[k].del)));
 function comboTxt(id){const it=S.menu.items[id];if(!isCombo(it))return'';return Object.entries(it.combo).filter(([k,q])=>k!=='_ch'&&+q>0&&S.menu.items[k]&&!S.menu.items[k].del).map(([k,q])=>(+q>1?q+'× ':'')+S.menu.items[k].name).join(' + ')}
 function consumption(){const c={};const inv=S.inv.items;
-  for(const o of Object.values(S.orders)){if(o.void)continue;for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=lineRecipe(l);
+  for(const o of Object.values(S.orders)){if(o.void)continue;for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=lineRecipe(l,o.type);
     for(const k in rc){const v=inv[k];if(!v)continue;if(o.ts>(v.asOf||0))c[k]=(c[k]||0)+rc[k]*l.q}}}
   return c}
 function stockNow(){const c=consumption();const m={};for(const it of invItems()){m[it.id]=r2((+it.qty||0)-(c[it.id]||0))}return m}
@@ -699,7 +703,7 @@ async function finalize(pay,tendered,change,ref){
   const tokNo=await claimToken();
   const t=calc(cart);const ts=Date.now();const date=dkey(ts);const tk=cart.ticket&&S.tickets[cart.ticket];
   const o={id:uid('o'),no:tokNo,ts,date,dev:DEV,type:cart.type,table:cart.table||'',car:cart.car||'',plat:cart.type==='deliv'?cart.plat:'',cust:cart.cust||'',rider:cart.type==='deliv'?(cart.rider||(tk&&tk.rider)||''):'',address:(tk&&tk.address)||'',outTs:(tk&&tk.outTs)||0,delivTs:cart.delivTs||(tk&&tk.delivTs)||0,collector:cart.collector||'',
-    lines:cart.lines.map(l=>Object.assign({i:l.i,n:l.n,p:l.p,q:l.q,m:l.m||[],note:l.note||'',c:l.c||0,cat:l.cat||''},l.cx&&l.cx.length?{cx:l.cx}:{},l.free?{free:l.free}:{})),
+    lines:cart.lines.map(l=>Object.assign({i:l.i,n:l.n,p:l.p,q:l.q,m:l.m||[],note:l.note||'',c:S.menu.items[l.i]?lineCost(l,cart.type):(l.c||0),cat:l.cat||''},l.cx&&l.cx.length?{cx:l.cx}:{},l.free?{free:l.free}:{})),
     sub:t.sub,disc:t.disc,net:t.net,vat:t.vat,total:t.total,pay,tendered,change,ref,by:cashier||'',status:tk&&tk.status?((tk.web||tk.cod)&&(tk.status==='ready'||cart.delivTs)?'done':tk.status):'new',note:cart.note||''};
   const shard=Math.floor(new Date(ts).getHours()/6);
   const path=`orders/${date}_${DEV}_${shard}`;
@@ -1284,7 +1288,7 @@ function invName(id){const v=S.inv.items[id];return v?v.name:'(removed item)'}
 function invUnit(id){const v=S.inv.items[id];return v?v.unit:''}
 function usagePerDay(days){days=days||14;const from=addDays(today(),-days+1);const c={};let first=today();
   for(const o of Object.values(S.orders)){if(o.void)continue;if(o.date<first)first=o.date;if(o.date<from)continue;
-    for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=lineRecipe(l);for(const k in rc)c[k]=(c[k]||0)+rc[k]*l.q}}
+    for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=lineRecipe(l,o.type);for(const k in rc)c[k]=(c[k]||0)+rc[k]*l.q}}
   const start=first>from?first:from;const span=Math.max(1,Math.round((new Date(today()+'T12:00:00')-new Date(start+'T12:00:00'))/864e5)+1);
   for(const k in c)c[k]=c[k]/span;return c}
 function reorderPlan(){const st=stockNow();const u=usagePerDay(14);const cover=+S.settings.cover||7;
@@ -1357,10 +1361,11 @@ function invForm(id){const v=id?S.inv.items[id]:{};
   <label class="field"><span class="lbl">Reorder level</span><input id="i_min" type="number" step="any" value="${esc(v.min||0)}"></label>
   <label class="field"><span class="lbl">Cost per unit (AED, excl. VAT)</span><input id="i_cost" type="number" step="any" value="${esc(v.cost||0)}"></label>
   <label class="field"><span class="lbl">Main supplier</span><select id="i_sup"><option value="">—</option>${supList().map(s=>`<option value="${s.id}" ${s.id===v.sup?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
-  <label class="field"><span class="lbl">Storage</span><select id="i_store">${['Dry store','Fridge','Freezer','Counter'].map(x=>`<option ${x===v.store?'selected':''}>${x}</option>`).join('')}</select></label></div></div>
+  <label class="field"><span class="lbl">Storage</span><select id="i_store">${['Dry store','Fridge','Freezer','Counter'].map(x=>`<option ${x===v.store?'selected':''}>${x}</option>`).join('')}</select></label></div>
+  <label class="row small"><input type="checkbox" id="i_pack" ${v.pack?'checked':''}> Packing material (cup, lid, box, bag): used only for takeaway, car and delivery orders, not dine-in</label></div>
   <div class="dlg-f">${id?'<button class="btn danger" id="idel">Remove</button>':''}<button class="btn pri" id="isv">Save</button></div>`,d=>{
    d.querySelector('#isv').onclick=async()=>{const name=d.querySelector('#i_name').value.trim();if(!name){toast('Enter a name.');return}
-     const data={name,unit:d.querySelector('#i_unit').value.trim()||'pcs',min:+d.querySelector('#i_min').value||0,cost:+d.querySelector('#i_cost').value||0,sup:d.querySelector('#i_sup').value,store:d.querySelector('#i_store').value};
+     const data={name,unit:d.querySelector('#i_unit').value.trim()||'pcs',min:+d.querySelector('#i_min').value||0,cost:+d.querySelector('#i_cost').value||0,sup:d.querySelector('#i_sup').value,store:d.querySelector('#i_store').value,pack:d.querySelector('#i_pack').checked};
      if(!id){data.qty=+d.querySelector('#i_qty').value||0;data.asOf=Date.now()}
      try{await upsert('cfg/inv',{items:{}},{items:{[id||uid('i')]:data}});closeModal();toast('Saved')}catch(e){fail(e)}};
    const del=d.querySelector('#idel');if(del)del.onclick=()=>{if(menuItems().some(i=>i.recipe&&+i.recipe[id]>0)){toast('A menu recipe still uses this. Remove it from the recipe first.');return}upsert('cfg/inv',{items:{}},{items:{[id]:{del:true}}}).then(()=>{closeModal();toast('Removed')},fail)}})}
