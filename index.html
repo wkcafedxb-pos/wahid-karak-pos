@@ -1286,6 +1286,10 @@ const poList=()=>Object.values(S.po).filter(p=>!p.del).sort((a,b)=>b.ts-a.ts);
 function supName(id){const s=(S.sup.items||{})[id];return s?s.name:'No supplier'}
 function invName(id){const v=S.inv.items[id];return v?v.name:'(removed item)'}
 function invUnit(id){const v=S.inv.items[id];return v?v.unit:''}
+/* recipe unit (e.g. g for a material kept in kg) and buying pack (e.g. bag = 50 kg) */
+const rUnit=v=>v&&v.ru&&+v.rf>0?v.ru:(v?v.unit:'');const rF=v=>v&&v.ru&&+v.rf>0?+v.rf:1;
+const bF=v=>v&&v.bu&&+v.bf>0?+v.bf:0;
+const UNIT_HINT={kg:['g',1000],kgs:['g',1000],l:['ml',1000],ltr:['ml',1000],litre:['ml',1000],liter:['ml',1000]};
 function usagePerDay(days){days=days||14;const from=addDays(today(),-days+1);const c={};let first=today();
   for(const o of Object.values(S.orders)){if(o.void)continue;if(o.date<first)first=o.date;if(o.date<from)continue;
     for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=lineRecipe(l,o.type);for(const k in rc)c[k]=(c[k]||0)+rc[k]*l.q}}
@@ -1362,10 +1366,22 @@ function invForm(id){const v=id?S.inv.items[id]:{};
   <label class="field"><span class="lbl">Cost per unit (AED, excl. VAT)</span><input id="i_cost" type="number" step="any" value="${esc(v.cost||0)}"></label>
   <label class="field"><span class="lbl">Main supplier</span><select id="i_sup"><option value="">—</option>${supList().map(s=>`<option value="${s.id}" ${s.id===v.sup?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
   <label class="field"><span class="lbl">Storage</span><select id="i_store">${['Dry store','Fridge','Freezer','Counter'].map(x=>`<option ${x===v.store?'selected':''}>${x}</option>`).join('')}</select></label></div>
+  <div class="fgrid"><label class="field"><span class="lbl">Recipe unit (optional)</span><input id="i_ru" value="${esc(v.ru||'')}" placeholder="e.g. g"></label>
+   <label class="field"><span class="lbl">How many in 1 <span class="iu">${esc(v.unit||'unit')}</span></span><input id="i_rf" type="number" step="any" min="0" value="${esc(v.rf||'')}" placeholder="e.g. 1000"></label>
+   <label class="field"><span class="lbl">Bought in (optional)</span><input id="i_bu" value="${esc(v.bu||'')}" placeholder="e.g. bag, carton"></label>
+   <label class="field"><span class="lbl"><span class="iu">${esc(v.unit||'unit')}</span> in 1 <span id="ibu">${esc(v.bu||'pack')}</span></span><input id="i_bf" type="number" step="any" min="0" value="${esc(v.bf||'')}" placeholder="e.g. 50"></label></div>
+  <p class="small muted" id="i_uh" style="margin:0"></p>
   <label class="row small"><input type="checkbox" id="i_pack" ${v.pack?'checked':''}> Packing material (cup, lid, box, bag): used only for takeaway, car and delivery orders, not dine-in</label></div>
   <div class="dlg-f">${id?'<button class="btn danger" id="idel">Remove</button>':''}<button class="btn pri" id="isv">Save</button></div>`,d=>{
+   const uh=()=>{const u=d.querySelector('#i_unit').value.trim()||'unit';d.querySelectorAll('.iu').forEach(x=>x.textContent=u);const bu=d.querySelector('#i_bu').value.trim();d.querySelector('#ibu').textContent=bu||'pack';
+     const ru=d.querySelector('#i_ru').value.trim(),rf=+d.querySelector('#i_rf').value,bf=+d.querySelector('#i_bf').value;const t=[];
+     if(ru&&rf>0)t.push(`Stock is kept in ${u}. Recipes are written in ${ru}: 1 ${u} = ${rf} ${ru}.`);if(bu&&bf>0)t.push(`Purchases can be entered in ${bu}: 1 ${bu} = ${bf} ${u}.`);d.querySelector('#i_uh').textContent=t.join(' ')};
+   d.querySelector('#i_unit').addEventListener('input',()=>{const h=UNIT_HINT[d.querySelector('#i_unit').value.trim().toLowerCase()];if(h&&!d.querySelector('#i_ru').value&&!d.querySelector('#i_rf').value){d.querySelector('#i_ru').value=h[0];d.querySelector('#i_rf').value=h[1]}uh()});
+   ['#i_ru','#i_rf','#i_bu','#i_bf'].forEach(q=>d.querySelector(q).addEventListener('input',uh));uh();
    d.querySelector('#isv').onclick=async()=>{const name=d.querySelector('#i_name').value.trim();if(!name){toast('Enter a name.');return}
-     const data={name,unit:d.querySelector('#i_unit').value.trim()||'pcs',min:+d.querySelector('#i_min').value||0,cost:+d.querySelector('#i_cost').value||0,sup:d.querySelector('#i_sup').value,store:d.querySelector('#i_store').value,pack:d.querySelector('#i_pack').checked};
+     const ru=d.querySelector('#i_ru').value.trim(),rf=+d.querySelector('#i_rf').value||0,bu=d.querySelector('#i_bu').value.trim(),bf=+d.querySelector('#i_bf').value||0;
+     if(ru&&!(rf>0)){toast('Enter how many '+ru+' are in 1 '+(d.querySelector('#i_unit').value.trim()||'unit')+'.');return}if(bu&&!(bf>0)){toast('Enter how much is in 1 '+bu+'.');return}
+     const data={name,unit:d.querySelector('#i_unit').value.trim()||'pcs',min:+d.querySelector('#i_min').value||0,cost:+d.querySelector('#i_cost').value||0,sup:d.querySelector('#i_sup').value,store:d.querySelector('#i_store').value,pack:d.querySelector('#i_pack').checked,ru:ru&&rf>0?ru:'',rf:ru&&rf>0?rf:0,bu:bu&&bf>0?bu:'',bf:bu&&bf>0?bf:0};
      if(!id){data.qty=+d.querySelector('#i_qty').value||0;data.asOf=Date.now()}
      try{await upsert('cfg/inv',{items:{}},{items:{[id||uid('i')]:data}});closeModal();toast('Saved')}catch(e){fail(e)}};
    const del=d.querySelector('#idel');if(del)del.onclick=()=>{if(menuItems().some(i=>i.recipe&&+i.recipe[id]>0)){toast('A menu recipe still uses this. Remove it from the recipe first.');return}upsert('cfg/inv',{items:{}},{items:{[id]:{del:true}}}).then(()=>{closeModal();toast('Removed')},fail)}})}
@@ -1375,7 +1391,7 @@ function stockCard(id){const v=S.inv.items[id];if(!v)return;const st=stockNow()[
   <div class="dlg-b"><div class="kpis"><div class="kpi"><div class="lbl">In stock</div><div class="v num">${fmt(st)}</div><div class="d">${esc(v.unit)} · ${esc(v.store||'')}</div></div><div class="kpi"><div class="lbl">Used per day</div><div class="v num">${d?fmt(d):'—'}</div><div class="d">${d?Math.floor(st/d)+' days left':'no recent sales'}</div></div><div class="kpi"><div class="lbl">Avg cost</div><div class="v num">${(+v.cost||0).toFixed(3)}</div><div class="d">AED per ${esc(v.unit)}</div></div></div>
   <div class="row"><button class="btn pri" data-k="recv">Receive</button><button class="btn" data-k="count">Count</button><button class="btn" data-k="waste">Wastage</button><button class="btn ghost" data-k="edit">Edit</button></div>
   <div><h3>Price history</h3>${h.length?`<table><tbody>${h.map((x,i)=>{const prev=h[i+1];const ch=prev&&prev.unit?(x.unit-prev.unit)/prev.unit:0;return `<tr><td class="num">${dstr(x.date)}</td><td>${esc(supName(x.sup))}</td><td class="r">${fmt(x.q)} ${esc(v.unit)}</td><td class="r">${x.unit.toFixed(3)}${ch?` <span class="small" style="color:${ch>0?'var(--bad)':'var(--ok)'}">${ch>0?'▲':'▼'}${Math.abs(Math.round(ch*100))}%</span>`:''}</td></tr>`}).join('')}</tbody></table>`:'<p class="small muted">No purchases recorded yet.</p>'}</div>
-  <div><h3>Used in</h3><p class="small" style="margin:4px 0 0">${used.length?used.map(i=>esc(i.name)+' ('+i.recipe[id]+' '+esc(v.unit)+')').join(', '):'<span class="muted">No menu recipe uses this yet.</span>'}</p></div>
+  <div><h3>Used in</h3><p class="small" style="margin:4px 0 0">${used.length?used.map(i=>esc(i.name)+' ('+(+(i.recipe[id]*rF(v)).toFixed(4))+' '+esc(rUnit(v))+')').join(', '):'<span class="muted">No menu recipe uses this yet.</span>'}</p></div>
   ${mv.length?`<div><h3>Recent wastage & counts</h3><table><tbody>${mv.map(m=>`<tr><td class="num">${dstr(m.date)}</td><td>${m.t==='waste'?'Wasted · '+esc(m.reason):'Count'}</td><td class="r">${m.t==='waste'?'−'+fmt(m.q):fmt(m.diff)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`,dd=>{
    dd.querySelector('[data-k=recv]').onclick=()=>purForm({lines:[{i:id}],sup:v.sup});dd.querySelector('[data-k=count]').onclick=()=>countForm(id);dd.querySelector('[data-k=waste]').onclick=()=>wasteForm(id);dd.querySelector('[data-k=edit]').onclick=()=>invForm(id)})}
 
@@ -1392,15 +1408,15 @@ function lastPriceFor(id,q,amt){const v=id&&S.inv.items[id];if(!v)return{ph:'',h
     else html+=' · <span class="pill p-mute">same price</span>'}
   else if(qn>0)html+=` · expected about <b class="num">AED ${fmt(unit*qn)}</b> for ${fmt(qn)} ${u}`;
   return{ph,html}}
-function purForm(pre){pre=pre||{};let lines=(pre.lines||[{}]).map(l=>({i:l.i||'',q:l.q||'',amt:l.amt||'',exp:l.exp||''}));
+function purForm(pre){pre=pre||{};let lines=(pre.lines||[{}]).map(l=>({i:l.i||'',q:l.q||'',amt:l.amt||'',exp:l.exp||'',u:''}));const sq=l=>(+l.q||0)*(l.u==='b'?bF(S.inv.items[l.i])||1:1);
   const sups=supList();let sup=pre.sup||'';
   const draw=()=>{const opts=invItems().map(v=>`<option value="${v.id}">${esc(v.name)} (${esc(v.unit)})</option>`).join('');
    openModal(`<div class="dlg-h"><h2>Record purchase</h2><button class="btn ghost" data-close>Cancel</button></div>
    <div class="dlg-b"><div class="fgrid"><label class="field"><span class="lbl">Supplier</span><select id="p_sup"><option value="">— choose —</option>${sups.map(s=>`<option value="${s.id}" ${s.id===sup?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
     <label class="field"><span class="lbl">Supplier invoice no.</span><input id="p_inv" value="${esc(pre.inv||'')}" placeholder="e.g. INV-4471"></label>
     <label class="field"><span class="lbl">Date</span><input id="p_date" type="date" value="${today()}"></label></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Material</th><th>Qty</th><th>Amount excl. VAT</th><th>Use by</th><th></th></tr></thead><tbody>${lines.map((l,ix)=>`<tr><td style="min-width:160px"><select data-li="${ix}" data-f="i"><option value="">—</option>${opts.replace(`value="${l.i}"`,`value="${l.i}" selected`)}</select></td><td style="min-width:80px"><input data-li="${ix}" data-f="q" type="number" step="any" value="${esc(l.q)}"></td><td style="min-width:100px"><input data-li="${ix}" data-f="amt" type="number" step="0.01" value="${esc(l.amt)}" placeholder="${lastPriceFor(l.i,l.q).ph}"></td><td style="min-width:130px"><input data-li="${ix}" data-f="exp" type="date" value="${esc(l.exp)}"></td><td><button class="btn sm ghost" data-rmline="${ix}" aria-label="Remove line">✕</button></td></tr>
-     <tr><td colspan="5" style="padding-top:0;border-bottom:1px solid var(--line)"><div class="small" id="lph${ix}" style="position:sticky;left:0;max-width:min(560px,calc(100vw - 56px));white-space:normal;line-height:1.5">${lastPriceFor(l.i,l.q,l.amt).html}</div></td></tr>`).join('')}</tbody></table></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Material</th><th>Qty</th><th>Amount excl. VAT</th><th>Use by</th><th></th></tr></thead><tbody>${lines.map((l,ix)=>`<tr><td style="min-width:160px"><select data-li="${ix}" data-f="i"><option value="">—</option>${opts.replace(`value="${l.i}"`,`value="${l.i}" selected`)}</select></td><td style="min-width:80px"><input data-li="${ix}" data-f="q" type="number" step="any" value="${esc(l.q)}">${(()=>{const v=S.inv.items[l.i];return v&&bF(v)?`<select data-li="${ix}" data-f="u" style="margin-top:4px"><option value="">${esc(v.unit)}</option><option value="b" ${l.u==='b'?'selected':''}>${esc(v.bu)} (${fmt(bF(v))} ${esc(v.unit)})</option></select>`:''})()}</td><td style="min-width:100px"><input data-li="${ix}" data-f="amt" type="number" step="0.01" value="${esc(l.amt)}" placeholder="${lastPriceFor(l.i,sq(l)).ph}"></td><td style="min-width:130px"><input data-li="${ix}" data-f="exp" type="date" value="${esc(l.exp)}"></td><td><button class="btn sm ghost" data-rmline="${ix}" aria-label="Remove line">✕</button></td></tr>
+     <tr><td colspan="5" style="padding-top:0;border-bottom:1px solid var(--line)"><div class="small" id="lph${ix}" style="position:sticky;left:0;max-width:min(560px,calc(100vw - 56px));white-space:normal;line-height:1.5">${lastPriceFor(l.i,sq(l),l.amt).html}</div></td></tr>`).join('')}</tbody></table></div>
     <div><button class="btn sm" id="addl">+ Line</button></div>
     <label class="row small"><input type="checkbox" id="p_vat" ${pre.vat===false?'':'checked'}> Supplier's tax invoice with ${SUP_VAT}% VAT${vatReg()?'':' <span class="muted">(paid as part of the cost, since we are not VAT registered)</span>'}</label>
     <label class="field"><span class="lbl">Payment</span><select id="p_pay"><option value="credit">On credit — pay supplier later</option><option value="cash">Paid cash from the drawer</option><option value="cashout">Paid cash (owner, not from drawer)</option><option value="card">Paid by card</option><option value="bank">Bank transfer</option></select></label>
@@ -1408,12 +1424,12 @@ function purForm(pre){pre=pre||{};let lines=(pre.lines||[{}]).map(l=>({i:l.i||''
    <div class="dlg-f"><button class="btn pri" id="pgo">Save & add to stock</button></div>`,d=>{
     const tot=()=>{const sub=lines.reduce((s,l)=>s+(+l.amt||0),0);const vat=d.querySelector('#p_vat').checked?r2(sub*SUP_VAT/100):0;d.querySelector('#p_tot').textContent=aed(sub+vat);return{sub:r2(sub),vat}};
     d.querySelectorAll('[data-li]').forEach(x=>x.oninput=x.onchange=()=>{const ix=+x.dataset.li;const l=lines[ix];l[x.dataset.f]=x.value;tot();
-      const lp=lastPriceFor(l.i,l.q,l.amt);const h=d.querySelector('#lph'+ix);if(h)h.innerHTML=lp.html;const a=d.querySelector(`[data-li="${ix}"][data-f="amt"]`);if(a)a.placeholder=lp.ph});
+      if(x.dataset.f==='i'){l.u='';const has=!!d.querySelector(`[data-li="${ix}"][data-f="u"]`);if(has!==!!bF(S.inv.items[l.i])){sup=d.querySelector('#p_sup').value;pre.inv=d.querySelector('#p_inv').value;pre.vat=d.querySelector('#p_vat').checked;draw();return}}const lp=lastPriceFor(l.i,sq(l),l.amt);const h=d.querySelector('#lph'+ix);if(h)h.innerHTML=lp.html;const a=d.querySelector(`[data-li="${ix}"][data-f="amt"]`);if(a)a.placeholder=lp.ph});
     d.querySelector('#p_vat').onchange=tot;tot();
     d.querySelector('#p_sup').onchange=e=>{sup=e.target.value};
     d.querySelector('#addl').onclick=()=>{sup=d.querySelector('#p_sup').value;pre.inv=d.querySelector('#p_inv').value;lines.push({i:'',q:'',amt:'',exp:''});draw()};
     d.querySelectorAll('[data-rmline]').forEach(b=>b.onclick=()=>{sup=d.querySelector('#p_sup').value;pre.inv=d.querySelector('#p_inv').value;lines.splice(+b.dataset.rmline,1);if(!lines.length)lines.push({});draw()});
-    d.querySelector('#pgo').onclick=async()=>{const ls=lines.filter(l=>l.i&&+l.q>0).map(l=>({i:l.i,q:+l.q,amt:r2(+l.amt||0),exp:l.exp||''}));
+    d.querySelector('#pgo').onclick=async()=>{const ls=lines.filter(l=>l.i&&+l.q>0).map(l=>Object.assign({i:l.i,q:r2(sq(l)),amt:r2(+l.amt||0),exp:l.exp||''},l.u==='b'?{bq:+l.q,bu:S.inv.items[l.i].bu}:{}));
       if(!ls.length){toast('Add at least one material with a quantity.');return}
       const {sub,vat}=tot();const pay=d.querySelector('#p_pay').value;const date=d.querySelector('#p_date').value||today();const ts=date===today()?Date.now():new Date(date+'T12:00:00').getTime();
       const rec={id:uid('p'),ts,date,sup:d.querySelector('#p_sup').value,inv:d.querySelector('#p_inv').value.trim(),lines:ls,sub,vat,total:r2(sub+vat),paid:pay!=='credit',method:pay==='credit'?'':pay==='cashout'?'cash':pay,drawer:pay==='cash',payDate:pay==='credit'?'':today(),po:pre.po||'',by:cashier};
@@ -1521,7 +1537,7 @@ function itemForm(id){const it=id?S.menu.items[id]:{price:'',active:true,recipe:
   const cbSum=()=>{const cheap=g=>{const ks=Object.keys(g.o);if(!ks.length)return null;return ks.reduce((b,k)=>{const c=itemCost(S.menu.items[k]);return b===null||c<b.c?{k,c}:b},null)};const pk=ch.map(cheap).filter(Boolean);
     const sep=r2(Object.keys(cb).reduce((s,k)=>s+(+S.menu.items[k].price||0)*cb[k],0)+pk.reduce((s,x)=>s+(+S.menu.items[x.k].price||0),0));const pr=+(document.querySelector('#m_price')||{}).value||0;const cost=r2(itemCost({recipe:rc,combo:cb,pack:it.pack})+pk.reduce((s,x)=>s+x.c,0));
     return Object.keys(cb).length||pk.length?(pk.length?'With the cheapest choice: ':'')+`Bought separately: <b class="num">${fmt(sep)}</b>${pr&&sep>pr?` · customer saves <b class="num" style="color:var(--ok)">${fmt(sep-pr)}</b>`:''} · cost <b class="num">${fmt(cost)}</b>${pr?` · margin <b class="num">${fmt(pr-cost)}</b> (${Math.round((pr-cost)/pr*100)}%)`:''}`:''};
-  const rcHtml=()=>Object.keys(rc).map(k=>{const v=S.inv.items[k];return v?`<div class="row" style="flex-wrap:nowrap"><span style="flex:1">${esc(v.name)}</span><input data-rq="${k}" type="number" step="any" value="${rc[k]}" style="width:100px"><span class="small muted" style="width:34px">${esc(v.unit)}</span><button class="btn sm ghost" data-rx="${k}" aria-label="Remove">✕</button></div>`:''}).join('')||'<p class="small muted">No ingredients yet.</p>';
+  const rcHtml=()=>Object.keys(rc).map(k=>{const v=S.inv.items[k];return v?`<div class="row" style="flex-wrap:nowrap"><span style="flex:1">${esc(v.name)}</span><input data-rq="${k}" type="number" step="any" value="${+(rc[k]*rF(v)).toFixed(4)}" style="width:100px"><span class="small muted" style="width:34px">${esc(rUnit(v))}</span><button class="btn sm ghost" data-rx="${k}" aria-label="Remove">✕</button></div>`:''}).join('')||'<p class="small muted">No ingredients yet.</p>';
   openModal(`<div class="dlg-h"><h2>${id?'Edit item':'New menu item'}</h2><button class="btn ghost" data-close>Cancel</button></div>
   <div class="dlg-b"><div class="fgrid"><label class="field"><span class="lbl">Name</span><input id="m_name" value="${esc(it.name||'')}" placeholder="Karak Chai"></label>
    <label class="field"><span class="lbl">Price (AED)</span><input id="m_price" type="number" step="0.25" min="0" value="${esc(it.price)}"></label>
@@ -1530,7 +1546,7 @@ function itemForm(id){const it=id?S.menu.items[id]:{price:'',active:true,recipe:
    <label class="field"><span class="lbl">Cost without recipe (AED)</span><input id="m_cost" type="number" step="0.01" value="${esc(it.cost||'')}"></label></div>
    <div class="row"><label class="row small"><input type="checkbox" id="m_active" ${it.active!==false?'checked':''}> On sale</label><label class="row small"><input type="checkbox" id="m_fav" ${it.fav?'checked':''}> Show in Quick tab</label></div>
    <div class="panel" style="background:var(--surface-2)"><h3>Recipe (per one sold)</h3><div id="rcl" class="stack" style="gap:6px;margin-top:8px">${rcHtml()}</div>
-   <div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="rcAdd"><option value="">Add ingredient…</option>${inv.map(v=>`<option value="${v.id}">${esc(v.name)} (${esc(v.unit)})</option>`).join('')}</select></div>
+   <div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="rcAdd"><option value="">Add ingredient…</option>${inv.map(v=>`<option value="${v.id}">${esc(v.name)} (${esc(rUnit(v))})</option>`).join('')}</select></div>
    <p class="small muted" style="margin:8px 0 0">Cost from recipe: <b class="num" id="rcCost">${fmt(itemCost({recipe:rc}))}</b></p></div>
    <div class="panel" style="background:var(--surface-2)"><h3>Combo / meal deal</h3><p class="small muted" style="margin:4px 0 0">Items included in this one. Their recipes are taken from stock when the combo is sold. Use the recipe above only for extras (e.g. a box or bag).</p><div id="cbl" class="stack" style="gap:6px;margin-top:8px">${cbHtml()}</div>
    <div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="cbAdd"><option value="">Add menu item to the combo…</option>${others.map(m=>`<option value="${m.id}">${esc(m.name)} (${fmt(+m.price)})</option>`).join('')}</select></div>
@@ -1550,9 +1566,9 @@ function itemForm(id){const it=id?S.menu.items[id]:{price:'',active:true,recipe:
      d.querySelectorAll('[data-cx]').forEach(x=>x.onclick=()=>{delete cb[x.dataset.cx];d.querySelector('#cbl').innerHTML=cbHtml();bindCb();upCb()})};bindCb();
    d.querySelector('#cbAdd').onchange=e=>{const k=e.target.value;if(k&&!(k in cb)){cb[k]=1;d.querySelector('#cbl').innerHTML=cbHtml();bindCb();upCb()}e.target.value=''};
    d.querySelector('#m_price').addEventListener('input',upCb);
-   const bindRc=()=>{d.querySelectorAll('[data-rq]').forEach(x=>x.oninput=()=>{rc[x.dataset.rq]=+x.value||0;d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}))});
+   const bindRc=()=>{d.querySelectorAll('[data-rq]').forEach(x=>x.oninput=()=>{rc[x.dataset.rq]=(+x.value||0)/rF(S.inv.items[x.dataset.rq]);d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}))});
      d.querySelectorAll('[data-rx]').forEach(x=>x.onclick=()=>{delete rc[x.dataset.rx];d.querySelector('#rcl').innerHTML=rcHtml();bindRc();d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}));upCb()})};bindRc();
-   d.querySelector('#rcAdd').onchange=e=>{const k=e.target.value;if(k&&!(k in rc)){rc[k]=1;d.querySelector('#rcl').innerHTML=rcHtml();bindRc();d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}))}e.target.value=''};
+   d.querySelector('#rcAdd').onchange=e=>{const k=e.target.value;if(k&&!(k in rc)){rc[k]=1/rF(S.inv.items[k]);d.querySelector('#rcl').innerHTML=rcHtml();bindRc();d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}))}e.target.value=''};
    d.querySelector('#msv').onclick=async()=>{const name=d.querySelector('#m_name').value.trim();const price=+d.querySelector('#m_price').value;if(!name||isNaN(price)){toast('Name and price are needed.');return}
      const fullRc={};Object.keys(it.recipe||{}).forEach(k=>fullRc[k]=0);Object.assign(fullRc,rc);
      const data={name,price:r2(price),cat:d.querySelector('#m_cat').value,code:d.querySelector('#m_code').value.trim(),cost:+d.querySelector('#m_cost').value||0,active:d.querySelector('#m_active').checked,fav:d.querySelector('#m_fav').checked};
