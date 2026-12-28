@@ -447,15 +447,17 @@ const staffList=()=>Object.entries(S.staff.items).map(([id,v])=>Object.assign({i
 const custList=()=>Object.entries(S.cust).map(([id,v])=>Object.assign({id},v)).filter(c=>!c.del).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
 const ordersOn=k=>Object.values(S.orders).filter(o=>o.date===k).sort((a,b)=>a.ts-b.ts);
 const live=o=>!o.void;
-function itemCost(it,dep){if(!it)return 0;dep=dep||0;const rc=it.recipe||{};const ks=Object.keys(rc).filter(k=>+rc[k]>0);const cb=it.combo||{};const cs=Object.keys(cb).filter(k=>+cb[k]>0&&S.menu.items[k]&&dep<3);
+function itemCost(it,dep){if(!it)return 0;dep=dep||0;const rc=it.recipe||{};const ks=Object.keys(rc).filter(k=>+rc[k]>0);const cb=it.combo||{};const cs=Object.keys(cb).filter(k=>k!=='_ch'&&+cb[k]>0&&S.menu.items[k]&&dep<3);
   if(!ks.length&&!cs.length)return +it.cost||0;let c=0;for(const k of ks){const v=S.inv.items[k];if(v)c+=(+rc[k]||0)*(+v.cost||0)}for(const k of cs)c+=(+cb[k])*itemCost(S.menu.items[k],dep+1);if(!ks.length&&cs.length)c+=+it.cost||0;return r2(c+(+it.pack||0))}
 /* materials used by one of this item, including the items inside a combo */
 function effRecipe(it,dep){const out={};if(!it)return out;dep=dep||0;const rc=it.recipe||{};for(const k in rc)if(+rc[k]>0)out[k]=(out[k]||0)+(+rc[k]);
-  const cb=it.combo||{};if(dep<3)for(const k in cb){const q=+cb[k]||0;const sub=S.menu.items[k];if(q<=0||!sub||sub.del)continue;const r=effRecipe(sub,dep+1);for(const m in r)out[m]=(out[m]||0)+r[m]*q}return out}
-const isCombo=it=>!!(it&&it.combo&&Object.keys(it.combo).some(k=>+it.combo[k]>0&&S.menu.items[k]&&!S.menu.items[k].del));
-function comboTxt(id){const it=S.menu.items[id];if(!isCombo(it))return'';return Object.entries(it.combo).filter(([k,q])=>+q>0&&S.menu.items[k]&&!S.menu.items[k].del).map(([k,q])=>(+q>1?q+'× ':'')+S.menu.items[k].name).join(' + ')}
+  const cb=it.combo||{};if(dep<3)for(const k in cb){if(k==='_ch')continue;const q=+cb[k]||0;const sub=S.menu.items[k];if(q<=0||!sub||sub.del)continue;const r=effRecipe(sub,dep+1);for(const m in r)out[m]=(out[m]||0)+r[m]*q}return out}
+function lineRecipe(l){const it=S.menu.items[l.i];const out=effRecipe(it);for(const c of l.cx||[]){const r=effRecipe(S.menu.items[c]);for(const k in r)out[k]=(out[k]||0)+r[k]}return out}
+const comboCh=it=>((it&&it.combo&&it.combo._ch)||[]).filter(g=>g&&Object.keys(g.o||{}).some(k=>S.menu.items[k]&&!S.menu.items[k].del));
+const isCombo=it=>!!(it&&it.combo&&(comboCh(it).length||Object.keys(it.combo).some(k=>k!=='_ch'&&+it.combo[k]>0&&S.menu.items[k]&&!S.menu.items[k].del)));
+function comboTxt(id){const it=S.menu.items[id];if(!isCombo(it))return'';return Object.entries(it.combo).filter(([k,q])=>k!=='_ch'&&+q>0&&S.menu.items[k]&&!S.menu.items[k].del).map(([k,q])=>(+q>1?q+'× ':'')+S.menu.items[k].name).join(' + ')}
 function consumption(){const c={};const inv=S.inv.items;
-  for(const o of Object.values(S.orders)){if(o.void)continue;for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=effRecipe(it);
+  for(const o of Object.values(S.orders)){if(o.void)continue;for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=lineRecipe(l);
     for(const k in rc){const v=inv[k];if(!v)continue;if(o.ts>(v.asOf||0))c[k]=(c[k]||0)+rc[k]*l.q}}}
   return c}
 function stockNow(){const c=consumption();const m={};for(const it of invItems()){m[it.id]=r2((+it.qty||0)-(c[it.id]||0))}return m}
@@ -637,9 +639,19 @@ function afterSell(){const q=$('#q');if(q){q.oninput=()=>{if(/^\S+@\S+\.\S+$/.te
   const ci=$('#carIn');if(ci)ci.onchange=()=>{cart.car=ci.value;saveCart()};}
 function repaintCart(){const p=$('#cartPane');if(p&&UI.view==='sell'){paint()}}
 function addItem(id,opts){const it=S.menu.items[id];if(!it)return;try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}opts=opts||{};
-  const m=opts.m||[];const ex=cart.lines.find(l=>l.i===id&&!l.note&&JSON.stringify(l.m||[])===JSON.stringify(m)&&l.p===(opts.p!=null?opts.p:+it.price));
-  if(ex)ex.q++;else cart.lines.push({k:uid('l'),i:id,n:it.name,p:opts.p!=null?opts.p:+it.price,q:1,m,note:'',c:itemCost(it),cat:it.cat||''});
+  const m=opts.m||[];const cx=opts.cx||[];const ex=cart.lines.find(l=>l.i===id&&!l.note&&JSON.stringify(l.m||[])===JSON.stringify(m)&&JSON.stringify(l.cx||[])===JSON.stringify(cx)&&l.p===(opts.p!=null?opts.p:+it.price));
+  if(ex)ex.q++;else cart.lines.push({k:uid('l'),i:id,n:it.name,p:opts.p!=null?opts.p:+it.price,q:1,m,note:'',c:r2(itemCost(it)+cx.reduce((a,c)=>a+itemCost(S.menu.items[c]),0)),cat:it.cat||'',...(cx.length?{cx}:{})});
   saveCart();repaintCart()}
+/* combo with choices: customer picks one from each group (e.g. the juice) */
+function comboPick(id,done){const it=S.menu.items[id];const gs=comboCh(it);if(!gs.length){done({});return}const sel=gs.map(()=>null);
+  const total=()=>r2((+it.price||0)+gs.reduce((a,g,i)=>a+(sel[i]?(+g.o[sel[i]]||0):0),0));
+  const draw=()=>openModal(`<div class="dlg-h"><h2>${esc(it.name)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
+   ${comboTxt(id)?`<p class="small muted" style="margin:0">Includes ${esc(comboTxt(id))}</p>`:''}
+   ${gs.map((g,i)=>`<div><div class="lbl" style="margin-bottom:6px">${esc(g.n||'Choose one')}</div><div class="row">${Object.keys(g.o).filter(k=>S.menu.items[k]&&!S.menu.items[k].del).map(k=>`<button class="chip ${sel[i]===k?'on':''}" data-g="${i}" data-o="${k}" style="min-height:44px">${esc(S.menu.items[k].name)}${+g.o[k]?` <b>+${fmt(+g.o[k])}</b>`:''}</button>`).join('')}</div></div>`).join('')}</div>
+   <div class="dlg-f"><button class="btn pri" id="cpGo" ${sel.every(Boolean)?'':'disabled'}>Add · ${aed(total())}</button></div>`,d=>{
+    d.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{sel[+b.dataset.g]=b.dataset.o;draw()});
+    d.querySelector('#cpGo').onclick=()=>{if(!sel.every(Boolean))return;closeModal();done({p:total(),cx:sel.slice(),m:sel.map(k=>S.menu.items[k].name)})}});
+  draw()}
 
 /* ---------- payment ---------- */
 function payDialog(){
@@ -687,7 +699,7 @@ async function finalize(pay,tendered,change,ref){
   const tokNo=await claimToken();
   const t=calc(cart);const ts=Date.now();const date=dkey(ts);const tk=cart.ticket&&S.tickets[cart.ticket];
   const o={id:uid('o'),no:tokNo,ts,date,dev:DEV,type:cart.type,table:cart.table||'',car:cart.car||'',plat:cart.type==='deliv'?cart.plat:'',cust:cart.cust||'',rider:cart.type==='deliv'?(cart.rider||(tk&&tk.rider)||''):'',address:(tk&&tk.address)||'',outTs:(tk&&tk.outTs)||0,delivTs:cart.delivTs||(tk&&tk.delivTs)||0,collector:cart.collector||'',
-    lines:cart.lines.map(l=>({i:l.i,n:l.n,p:l.p,q:l.q,m:l.m||[],note:l.note||'',c:l.c||0,cat:l.cat||''})),
+    lines:cart.lines.map(l=>Object.assign({i:l.i,n:l.n,p:l.p,q:l.q,m:l.m||[],note:l.note||'',c:l.c||0,cat:l.cat||''},l.cx&&l.cx.length?{cx:l.cx}:{},l.free?{free:l.free}:{})),
     sub:t.sub,disc:t.disc,net:t.net,vat:t.vat,total:t.total,pay,tendered,change,ref,by:cashier||'',status:tk&&tk.status?((tk.web||tk.cod)&&(tk.status==='ready'||cart.delivTs)?'done':tk.status):'new',note:cart.note||''};
   const shard=Math.floor(new Date(ts).getHours()/6);
   const path=`orders/${date}_${DEV}_${shard}`;
@@ -1272,7 +1284,7 @@ function invName(id){const v=S.inv.items[id];return v?v.name:'(removed item)'}
 function invUnit(id){const v=S.inv.items[id];return v?v.unit:''}
 function usagePerDay(days){days=days||14;const from=addDays(today(),-days+1);const c={};let first=today();
   for(const o of Object.values(S.orders)){if(o.void)continue;if(o.date<first)first=o.date;if(o.date<from)continue;
-    for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=effRecipe(it);for(const k in rc)c[k]=(c[k]||0)+rc[k]*l.q}}
+    for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=lineRecipe(l);for(const k in rc)c[k]=(c[k]||0)+rc[k]*l.q}}
   const start=first>from?first:from;const span=Math.max(1,Math.round((new Date(today()+'T12:00:00')-new Date(start+'T12:00:00'))/864e5)+1);
   for(const k in c)c[k]=c[k]/span;return c}
 function reorderPlan(){const st=stockNow();const u=usagePerDay(14);const cover=+S.settings.cover||7;
@@ -1495,10 +1507,15 @@ RENDER.menu=function(){const cats=S.menu.cats||[];const q=UI.menuQ.toLowerCase()
   ${list.length?`<div class="panel tbl-wrap" style="padding:4px 8px"><table><thead><tr><th>Item</th><th>Category</th><th class="r">Price</th><th class="r">Cost</th><th class="r">Margin</th><th>On sale</th></tr></thead><tbody>${list.map(i=>{const c=itemCost(i);const net=S.settings.inclusive?i.price/(1+vatRate()/100):+i.price;const mg=net?Math.round((net-c)/net*100):0;const cat=cats.find(x=>x.id===i.cat);
     return `<tr class="click" data-a="editItem" data-id="${i.id}"><td><b>${esc(i.name)}</b>${i.fav?' ★':''}${i.code?` <span class="pill p-mute">${esc(i.code)}</span>`:''}</td><td>${esc(cat?cat.name:'—')}</td><td class="r">${fmt(i.price)}</td><td class="r">${c?fmt(c):'—'}</td><td class="r" style="color:${!c?'var(--muted)':mg<40?'var(--bad)':mg<60?'var(--warn)':'var(--ok)'}">${c?mg+'%':'—'}</td><td>${i.active===false?'<span class="pill p-mute">Hidden</span>':'<span class="pill p-ok">Yes</span>'}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No menu items yet</b>Start with your karak chai.</div>'}`};
 function itemForm(id){const it=id?S.menu.items[id]:{price:'',active:true,recipe:{}};let rc={};Object.entries(it.recipe||{}).forEach(([k,v])=>{if(+v>0)rc[k]=+v});const inv=invItems();
-  let cb={};Object.entries(it.combo||{}).forEach(([k,v])=>{if(+v>0&&S.menu.items[k]&&!S.menu.items[k].del)cb[k]=+v});const others=menuItems().filter(m=>m.id!==id&&!isCombo(m));
+  let ch=clone({x:(it.combo&&it.combo._ch)||[]}).x.map(g=>({n:g.n||'',o:Object.fromEntries(Object.entries(g.o||{}).filter(([k])=>S.menu.items[k]&&!S.menu.items[k].del))}));
+  const chHtml=()=>ch.map((g,i)=>`<div class="panel" style="padding:10px;background:var(--surface)"><div class="row" style="flex-wrap:nowrap"><input data-chn="${i}" value="${esc(g.n)}" placeholder="Choice name, e.g. Juice" style="flex:1"><button class="btn sm ghost" data-chx="${i}">Remove choice</button></div>
+    <div class="stack" style="gap:6px;margin-top:8px">${Object.keys(g.o).map(k=>`<div class="row" style="flex-wrap:nowrap"><span style="flex:1">${esc(S.menu.items[k].name)} <span class="small muted">· cost ${fmt(itemCost(S.menu.items[k]))}</span></span><span class="small muted">extra AED</span><input data-cho="${i}|${k}" type="number" step="0.5" min="0" value="${+g.o[k]||''}" placeholder="0" style="width:80px"><button class="btn sm ghost" data-chr="${i}|${k}" aria-label="Remove">✕</button></div>`).join('')||'<p class="small muted" style="margin:0">Add the items the customer can pick from.</p>'}</div>
+    <select data-cha="${i}" style="margin-top:8px"><option value="">Add an option…</option>${others.filter(m=>!(m.id in g.o)).map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></div>`).join('');
+  let cb={};Object.entries(it.combo||{}).forEach(([k,v])=>{if(k!=='_ch'&&+v>0&&S.menu.items[k]&&!S.menu.items[k].del)cb[k]=+v});const others=menuItems().filter(m=>m.id!==id&&!isCombo(m));
   const cbHtml=()=>Object.keys(cb).map(k=>{const m=S.menu.items[k];return m?`<div class="row" style="flex-wrap:nowrap"><span style="flex:1">${esc(m.name)} <span class="small muted">· ${fmt(+m.price)} · cost ${fmt(itemCost(m))}</span></span><input data-cq="${k}" type="number" step="1" min="1" value="${cb[k]}" style="width:70px"><button class="btn sm ghost" data-cx="${k}" aria-label="Remove">✕</button></div>`:''}).join('')||'<p class="small muted" style="margin:0">Not a combo. Add menu items here to sell them together at one price.</p>';
-  const cbSum=()=>{const sep=r2(Object.keys(cb).reduce((s,k)=>s+(+S.menu.items[k].price||0)*cb[k],0));const pr=+(document.querySelector('#m_price')||{}).value||0;const cost=itemCost({recipe:rc,combo:cb,pack:it.pack});
-    return Object.keys(cb).length?`Bought separately: <b class="num">${fmt(sep)}</b>${pr&&sep>pr?` · customer saves <b class="num" style="color:var(--ok)">${fmt(sep-pr)}</b>`:''} · cost <b class="num">${fmt(cost)}</b>${pr?` · margin <b class="num">${fmt(pr-cost)}</b> (${Math.round((pr-cost)/pr*100)}%)`:''}`:''};
+  const cbSum=()=>{const cheap=g=>{const ks=Object.keys(g.o);if(!ks.length)return null;return ks.reduce((b,k)=>{const c=itemCost(S.menu.items[k]);return b===null||c<b.c?{k,c}:b},null)};const pk=ch.map(cheap).filter(Boolean);
+    const sep=r2(Object.keys(cb).reduce((s,k)=>s+(+S.menu.items[k].price||0)*cb[k],0)+pk.reduce((s,x)=>s+(+S.menu.items[x.k].price||0),0));const pr=+(document.querySelector('#m_price')||{}).value||0;const cost=r2(itemCost({recipe:rc,combo:cb,pack:it.pack})+pk.reduce((s,x)=>s+x.c,0));
+    return Object.keys(cb).length||pk.length?(pk.length?'With the cheapest choice: ':'')+`Bought separately: <b class="num">${fmt(sep)}</b>${pr&&sep>pr?` · customer saves <b class="num" style="color:var(--ok)">${fmt(sep-pr)}</b>`:''} · cost <b class="num">${fmt(cost)}</b>${pr?` · margin <b class="num">${fmt(pr-cost)}</b> (${Math.round((pr-cost)/pr*100)}%)`:''}`:''};
   const rcHtml=()=>Object.keys(rc).map(k=>{const v=S.inv.items[k];return v?`<div class="row" style="flex-wrap:nowrap"><span style="flex:1">${esc(v.name)}</span><input data-rq="${k}" type="number" step="any" value="${rc[k]}" style="width:100px"><span class="small muted" style="width:34px">${esc(v.unit)}</span><button class="btn sm ghost" data-rx="${k}" aria-label="Remove">✕</button></div>`:''}).join('')||'<p class="small muted">No ingredients yet.</p>';
   openModal(`<div class="dlg-h"><h2>${id?'Edit item':'New menu item'}</h2><button class="btn ghost" data-close>Cancel</button></div>
   <div class="dlg-b"><div class="fgrid"><label class="field"><span class="lbl">Name</span><input id="m_name" value="${esc(it.name||'')}" placeholder="Karak Chai"></label>
@@ -1512,9 +1529,18 @@ function itemForm(id){const it=id?S.menu.items[id]:{price:'',active:true,recipe:
    <p class="small muted" style="margin:8px 0 0">Cost from recipe: <b class="num" id="rcCost">${fmt(itemCost({recipe:rc}))}</b></p></div>
    <div class="panel" style="background:var(--surface-2)"><h3>Combo / meal deal</h3><p class="small muted" style="margin:4px 0 0">Items included in this one. Their recipes are taken from stock when the combo is sold. Use the recipe above only for extras (e.g. a box or bag).</p><div id="cbl" class="stack" style="gap:6px;margin-top:8px">${cbHtml()}</div>
    <div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="cbAdd"><option value="">Add menu item to the combo…</option>${others.map(m=>`<option value="${m.id}">${esc(m.name)} (${fmt(+m.price)})</option>`).join('')}</select></div>
+   <h3 style="margin-top:12px">Customer chooses</h3><p class="small muted" style="margin:4px 0 0">e.g. Burger meal: customer picks one juice (Orange, Lemon, Avocado +3). One combo item covers every choice.</p>
+   <div id="chl" class="stack" style="gap:8px;margin-top:8px">${chHtml()}</div><button class="btn sm" id="chAdd" style="margin-top:8px">+ Add a choice</button>
    <p class="small muted" id="cbSum" style="margin:8px 0 0">${cbSum()}</p></div></div>
   <div class="dlg-f">${id?'<button class="btn danger" id="mdel">Delete</button>':''}<button class="btn pri" id="msv">Save item</button></div>`,d=>{
    const upCb=()=>{d.querySelector('#cbSum').innerHTML=cbSum()};
+   const bindCh=()=>{const box=d.querySelector('#chl');box.innerHTML=chHtml();
+     box.querySelectorAll('[data-chn]').forEach(x=>x.oninput=()=>{ch[+x.dataset.chn].n=x.value});
+     box.querySelectorAll('[data-chx]').forEach(x=>x.onclick=()=>{ch.splice(+x.dataset.chx,1);bindCh();upCb()});
+     box.querySelectorAll('[data-cho]').forEach(x=>x.oninput=()=>{const [i,k]=x.dataset.cho.split('|');ch[+i].o[k]=Math.max(0,+x.value||0)});
+     box.querySelectorAll('[data-chr]').forEach(x=>x.onclick=()=>{const [i,k]=x.dataset.chr.split('|');delete ch[+i].o[k];bindCh();upCb()});
+     box.querySelectorAll('[data-cha]').forEach(x=>x.onchange=()=>{if(x.value){ch[+x.dataset.cha].o[x.value]=0;bindCh();upCb()}})};bindCh();
+   d.querySelector('#chAdd').onclick=()=>{ch.push({n:'',o:{}});bindCh();const ins=d.querySelectorAll('[data-chn]');if(ins.length)ins[ins.length-1].focus()};
    const bindCb=()=>{d.querySelectorAll('[data-cq]').forEach(x=>x.oninput=()=>{cb[x.dataset.cq]=Math.max(1,parseInt(x.value,10)||1);upCb()});
      d.querySelectorAll('[data-cx]').forEach(x=>x.onclick=()=>{delete cb[x.dataset.cx];d.querySelector('#cbl').innerHTML=cbHtml();bindCb();upCb()})};bindCb();
    d.querySelector('#cbAdd').onchange=e=>{const k=e.target.value;if(k&&!(k in cb)){cb[k]=1;d.querySelector('#cbl').innerHTML=cbHtml();bindCb();upCb()}e.target.value=''};
@@ -1525,11 +1551,12 @@ function itemForm(id){const it=id?S.menu.items[id]:{price:'',active:true,recipe:
    d.querySelector('#msv').onclick=async()=>{const name=d.querySelector('#m_name').value.trim();const price=+d.querySelector('#m_price').value;if(!name||isNaN(price)){toast('Name and price are needed.');return}
      const fullRc={};Object.keys(it.recipe||{}).forEach(k=>fullRc[k]=0);Object.assign(fullRc,rc);
      const data={name,price:r2(price),cat:d.querySelector('#m_cat').value,code:d.querySelector('#m_code').value.trim(),cost:+d.querySelector('#m_cost').value||0,active:d.querySelector('#m_active').checked,fav:d.querySelector('#m_fav').checked};
-     const fullCb={};Object.keys(it.combo||{}).forEach(k=>fullCb[k]=0);Object.assign(fullCb,cb);
+     const fullCb={};Object.keys(it.combo||{}).forEach(k=>{if(k!=='_ch')fullCb[k]=0});Object.assign(fullCb,cb);
+     const chs=ch.filter(g=>Object.keys(g.o).length).map((g,i)=>({n:g.n.trim()||'Choice '+(i+1),o:g.o}));if(ch.some(g=>!Object.keys(g.o).length&&g.n.trim())){toast('A choice has no options. Add options or remove it.');return}fullCb._ch=chs;
      const mid=id||uid('m');
      try{ // recipe stored whole (arrays/objects merge; zeroed keys are cleaned by a set of the item)
        await upsert('cfg/menu',{cats:[],items:{}},{items:{[mid]:Object.assign({},data,{recipe:fullRc,combo:fullCb})}});closeModal();toast('Saved')}catch(e){fail(e)}};
-   const del=d.querySelector('#mdel');if(del)del.onclick=()=>{const inC=menuItems().filter(m=>m.combo&&+m.combo[id]>0);if(inC.length){toast('Remove it from the combo first: '+inC.map(m=>m.name).join(', '));return}upsert('cfg/menu',{cats:[],items:{}},{items:{[id]:{del:true,active:false}}}).then(()=>{closeModal();toast('Deleted')},fail)}})}
+   const del=d.querySelector('#mdel');if(del)del.onclick=()=>{const inC=menuItems().filter(m=>m.combo&&(+m.combo[id]>0||((m.combo._ch||[]).some(g=>g.o&&id in g.o))));if(inC.length){toast('Remove it from the combo first: '+inC.map(m=>m.name).join(', '));return}upsert('cfg/menu',{cats:[],items:{}},{items:{[id]:{del:true,active:false}}}).then(()=>{closeModal();toast('Deleted')},fail)}})}
 function catModsDraft(c){return modsForCat(Object.assign({},c,{mods:undefined}))}
 function catsForm(){let cats=clone({x:S.menu.cats||[]}).x;
   const draw=()=>openModal(`<div class="dlg-h"><h2>Categories</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b"><p class="small muted">"Stamps" means each cup sold in that category earns a loyalty stamp. Tap the options that suit each category; only those show for its items (on the till and for online customers).</p><div class="stack" style="gap:12px">${cats.map((c,i)=>`<div class="stack" style="gap:6px;border-bottom:1px dashed var(--line);padding-bottom:10px"><div class="row" style="flex-wrap:nowrap"><input data-cn="${i}" value="${esc(c.name)}" style="flex:1"><label class="row small" style="flex-wrap:nowrap"><input type="checkbox" data-cs="${i}" ${c.stamps?'checked':''}>Stamps</label><button class="btn sm ghost" data-up="${i}" aria-label="Move up">↑</button><button class="btn sm ghost" data-cx="${i}" aria-label="Remove">✕</button></div><div class="row" style="gap:6px">${(S.settings.mods||[]).map(m=>`<button type="button" class="chip ${(Array.isArray(c.mods)?modsForCat(c):catModsDraft(c)).includes(m)?'on':''}" data-cm="${i}" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div></div>`).join('')}</div><button class="btn" id="cadd">+ Category</button></div><div class="dlg-f"><button class="btn pri" id="csave">Save categories</button></div>`,d=>{
@@ -1807,7 +1834,7 @@ const A={
   table:d=>{const busy=Object.values(S.tickets).find(t=>t.table===d.v&&t.id!==cart.ticket);if(busy){if(cart.lines.length&&!cart.ticket){toast(d.v+' has an open bill. Hold this order first.');return}recallTicket(busy.id);return}cart.table=d.v;saveCart();paint()},
   plat:d=>{cart.plat=d.v;saveCart();paint()},
   cat:d=>{UI.cat=d.v;paint()},
-  add:d=>stockWarn(d.id,()=>addItem(d.id)),
+  add:d=>stockWarn(d.id,()=>comboPick(d.id,o=>addItem(d.id,o))),
   'q+':d=>{cart.lines[+d.ix].q++;saveCart();repaintCart()},
   'q-':d=>{const l=cart.lines[+d.ix];l.q--;if(l.q<=0)cart.lines.splice(+d.ix,1);saveCart();repaintCart()},
   editLine:d=>editLine(+d.ix),
