@@ -447,10 +447,16 @@ const staffList=()=>Object.entries(S.staff.items).map(([id,v])=>Object.assign({i
 const custList=()=>Object.entries(S.cust).map(([id,v])=>Object.assign({id},v)).filter(c=>!c.del).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
 const ordersOn=k=>Object.values(S.orders).filter(o=>o.date===k).sort((a,b)=>a.ts-b.ts);
 const live=o=>!o.void;
-function itemCost(it){if(!it)return 0;const rc=it.recipe||{};const ks=Object.keys(rc);if(!ks.length)return +it.cost||0;let c=0;for(const k of ks){const v=S.inv.items[k];if(v)c+=(+rc[k]||0)*(+v.cost||0)}return r2(c+(+it.pack||0))}
+function itemCost(it,dep){if(!it)return 0;dep=dep||0;const rc=it.recipe||{};const ks=Object.keys(rc).filter(k=>+rc[k]>0);const cb=it.combo||{};const cs=Object.keys(cb).filter(k=>+cb[k]>0&&S.menu.items[k]&&dep<3);
+  if(!ks.length&&!cs.length)return +it.cost||0;let c=0;for(const k of ks){const v=S.inv.items[k];if(v)c+=(+rc[k]||0)*(+v.cost||0)}for(const k of cs)c+=(+cb[k])*itemCost(S.menu.items[k],dep+1);if(!ks.length&&cs.length)c+=+it.cost||0;return r2(c+(+it.pack||0))}
+/* materials used by one of this item, including the items inside a combo */
+function effRecipe(it,dep){const out={};if(!it)return out;dep=dep||0;const rc=it.recipe||{};for(const k in rc)if(+rc[k]>0)out[k]=(out[k]||0)+(+rc[k]);
+  const cb=it.combo||{};if(dep<3)for(const k in cb){const q=+cb[k]||0;const sub=S.menu.items[k];if(q<=0||!sub||sub.del)continue;const r=effRecipe(sub,dep+1);for(const m in r)out[m]=(out[m]||0)+r[m]*q}return out}
+const isCombo=it=>!!(it&&it.combo&&Object.keys(it.combo).some(k=>+it.combo[k]>0&&S.menu.items[k]&&!S.menu.items[k].del));
+function comboTxt(id){const it=S.menu.items[id];if(!isCombo(it))return'';return Object.entries(it.combo).filter(([k,q])=>+q>0&&S.menu.items[k]&&!S.menu.items[k].del).map(([k,q])=>(+q>1?q+'× ':'')+S.menu.items[k].name).join(' + ')}
 function consumption(){const c={};const inv=S.inv.items;
-  for(const o of Object.values(S.orders)){if(o.void)continue;for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it||!it.recipe)continue;
-    for(const k in it.recipe){const v=inv[k];if(!v)continue;if(o.ts>(v.asOf||0))c[k]=(c[k]||0)+(+it.recipe[k]||0)*l.q}}}
+  for(const o of Object.values(S.orders)){if(o.void)continue;for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=effRecipe(it);
+    for(const k in rc){const v=inv[k];if(!v)continue;if(o.ts>(v.asOf||0))c[k]=(c[k]||0)+rc[k]*l.q}}}
   return c}
 function stockNow(){const c=consumption();const m={};for(const it of invItems()){m[it.id]=r2((+it.qty||0)-(c[it.id]||0))}return m}
 function stockState(it,q){if(q<=0)return'out';if(q<=(+it.min||0))return'low';return'ok'}
@@ -542,7 +548,7 @@ window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h
 const RENDER={};
 const LOW_SERV=10;
 function itemStock(it,stock,inCartQ){const id=it.id;const so=(S.inv.soldOut||{})[id];if(so===today())return{state:'sold',left:0,lim:null};
-  const rc=it.recipe||{};let left=null,lim=null;
+  const rc=effRecipe(it);let left=null,lim=null;
   for(const k in rc){const q=+rc[k]||0;const v=S.inv.items[k];if(q<=0||!v||v.del)continue;const n=Math.floor(Math.max(0,stock[k]||0)/q+1e-9);if(left===null||n<left){left=n;lim=k}}
   if(left===null)return{state:'ok',left:null,lim:null};
   left=Math.max(0,left-(inCartQ||0));
@@ -900,7 +906,7 @@ RENDER.orders=function(){
    <div class="ktools"><button class="chip ${KDS.sound?'on':''}" data-a="kSet" data-v="sound">${KDS.sound?'🔔 Sound on':'🔕 Sound off'}</button><button class="chip ${KDS.voice?'on':''}" data-a="kSet" data-v="voice">${KDS.voice?'🗣 Calling out ready tokens':'🗣 Call out ready tokens'}</button><button class="chip" data-a="kTest">Test sound</button><button class="chip ${document.body.classList.contains('kbig')?'on':''}" data-a="kBig">${document.body.classList.contains('kbig')?'Exit kitchen screen':'⛶ Kitchen screen'}</button>${KDS.sound&&kAudioBlocked()?'<span class="pill p-warn">Tap anywhere once to allow sound</span>':''}</div>
    ${(()=>{const t={};q.filter(x=>x.status!=='ready').forEach(x=>(x.lines||[]).forEach(l=>{const k=l.n+((l.m&&l.m.length)?' ('+l.m.join(', ')+')':'');t[k]=(t[k]||0)+(+l.q||0)}));const e=Object.entries(t).sort((a,b)=>b[1]-a[1]);return e.length?`<div class="kmake"><span class="lbl">To make</span>${e.map(([n,c])=>`<span><b class="num">${c}×</b> ${esc(n)}</span>`).join('<span class="muted">·</span>')}</div>`:''})()}
    <div class="kds">${cols.map(([k,l])=>{const cs=q.filter(x=>x.status===k);return `<div class="kcol"><h3><span>${l}</span><span class="num">${cs.length}</span></h3>${cs.map(x=>{const mins=Math.floor((nowT-x.ts)/60000);
-    return `<div class="kcard ${mins>=KLATE&&k!=='ready'?'late':''} ${k==='new'&&KFRESH[x.id]&&nowT-KFRESH[x.id]<20000?'fresh':''}" data-a="kAdv" data-kind="${x.kind}" data-id="${x.id}"><div class="row" style="justify-content:space-between"><span class="tk">${esc(x.no)}</span><span class="small muted num">${mins} min</span></div><div class="small muted">${TYPES[x.type]||''}${x.car?' · '+esc(x.car):''}${x.unpaid?' · <b>unpaid</b>':''}${x.web?` · <b style="color:var(--karak)">Online</b> ${esc(x.wn||'')}`:''}</div>${x.addr?`<div class="small">Deliver to: ${esc(x.addr)}</div>`:''}<ul>${x.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.n)}${(l.m&&l.m.length)||l.note?` <i class="small" style="color:var(--cardamom)">${esc((l.m||[]).concat(l.note?[l.note]:[]).join(', '))}</i>`:''}</li>`).join('')}</ul></div>`}).join('')||'<div class="small muted" style="padding:8px">Nothing here.</div>'}</div>`}).join('')}</div>`;
+    return `<div class="kcard ${mins>=KLATE&&k!=='ready'?'late':''} ${k==='new'&&KFRESH[x.id]&&nowT-KFRESH[x.id]<20000?'fresh':''}" data-a="kAdv" data-kind="${x.kind}" data-id="${x.id}"><div class="row" style="justify-content:space-between"><span class="tk">${esc(x.no)}</span><span class="small muted num">${mins} min</span></div><div class="small muted">${TYPES[x.type]||''}${x.car?' · '+esc(x.car):''}${x.unpaid?' · <b>unpaid</b>':''}${x.web?` · <b style="color:var(--karak)">Online</b> ${esc(x.wn||'')}`:''}</div>${x.addr?`<div class="small">Deliver to: ${esc(x.addr)}</div>`:''}<ul>${x.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.n)}${comboTxt(l.i)?`<div class="small" style="color:var(--muted)">${esc(comboTxt(l.i))}</div>`:''}${(l.m&&l.m.length)||l.note?` <i class="small" style="color:var(--cardamom)">${esc((l.m||[]).concat(l.note?[l.note]:[]).join(', '))}</i>`:''}</li>`).join('')}</ul></div>`}).join('')||'<div class="small muted" style="padding:8px">Nothing here.</div>'}</div>`}).join('')}</div>`;
 };
 /* ---------- kitchen alerts (per device) ---------- */
 const KLATE=8;const KDS=Object.assign({sound:false,voice:false},lsGet('wk_kds',{}));const KFRESH={};let kSeen=null,kStat={},kLateSeen={},kLastRemind=0,kAud=null,kWake=null;
@@ -1266,7 +1272,7 @@ function invName(id){const v=S.inv.items[id];return v?v.name:'(removed item)'}
 function invUnit(id){const v=S.inv.items[id];return v?v.unit:''}
 function usagePerDay(days){days=days||14;const from=addDays(today(),-days+1);const c={};let first=today();
   for(const o of Object.values(S.orders)){if(o.void)continue;if(o.date<first)first=o.date;if(o.date<from)continue;
-    for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it||!it.recipe)continue;for(const k in it.recipe)c[k]=(c[k]||0)+(+it.recipe[k]||0)*l.q}}
+    for(const l of o.lines||[]){const it=S.menu.items[l.i];if(!it)continue;const rc=effRecipe(it);for(const k in rc)c[k]=(c[k]||0)+rc[k]*l.q}}
   const start=first>from?first:from;const span=Math.max(1,Math.round((new Date(today()+'T12:00:00')-new Date(start+'T12:00:00'))/864e5)+1);
   for(const k in c)c[k]=c[k]/span;return c}
 function reorderPlan(){const st=stockNow();const u=usagePerDay(14);const cover=+S.settings.cover||7;
@@ -1489,6 +1495,10 @@ RENDER.menu=function(){const cats=S.menu.cats||[];const q=UI.menuQ.toLowerCase()
   ${list.length?`<div class="panel tbl-wrap" style="padding:4px 8px"><table><thead><tr><th>Item</th><th>Category</th><th class="r">Price</th><th class="r">Cost</th><th class="r">Margin</th><th>On sale</th></tr></thead><tbody>${list.map(i=>{const c=itemCost(i);const net=S.settings.inclusive?i.price/(1+vatRate()/100):+i.price;const mg=net?Math.round((net-c)/net*100):0;const cat=cats.find(x=>x.id===i.cat);
     return `<tr class="click" data-a="editItem" data-id="${i.id}"><td><b>${esc(i.name)}</b>${i.fav?' ★':''}${i.code?` <span class="pill p-mute">${esc(i.code)}</span>`:''}</td><td>${esc(cat?cat.name:'—')}</td><td class="r">${fmt(i.price)}</td><td class="r">${c?fmt(c):'—'}</td><td class="r" style="color:${!c?'var(--muted)':mg<40?'var(--bad)':mg<60?'var(--warn)':'var(--ok)'}">${c?mg+'%':'—'}</td><td>${i.active===false?'<span class="pill p-mute">Hidden</span>':'<span class="pill p-ok">Yes</span>'}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No menu items yet</b>Start with your karak chai.</div>'}`};
 function itemForm(id){const it=id?S.menu.items[id]:{price:'',active:true,recipe:{}};let rc={};Object.entries(it.recipe||{}).forEach(([k,v])=>{if(+v>0)rc[k]=+v});const inv=invItems();
+  let cb={};Object.entries(it.combo||{}).forEach(([k,v])=>{if(+v>0&&S.menu.items[k]&&!S.menu.items[k].del)cb[k]=+v});const others=menuItems().filter(m=>m.id!==id&&!isCombo(m));
+  const cbHtml=()=>Object.keys(cb).map(k=>{const m=S.menu.items[k];return m?`<div class="row" style="flex-wrap:nowrap"><span style="flex:1">${esc(m.name)} <span class="small muted">· ${fmt(+m.price)} · cost ${fmt(itemCost(m))}</span></span><input data-cq="${k}" type="number" step="1" min="1" value="${cb[k]}" style="width:70px"><button class="btn sm ghost" data-cx="${k}" aria-label="Remove">✕</button></div>`:''}).join('')||'<p class="small muted" style="margin:0">Not a combo. Add menu items here to sell them together at one price.</p>';
+  const cbSum=()=>{const sep=r2(Object.keys(cb).reduce((s,k)=>s+(+S.menu.items[k].price||0)*cb[k],0));const pr=+(document.querySelector('#m_price')||{}).value||0;const cost=itemCost({recipe:rc,combo:cb,pack:it.pack});
+    return Object.keys(cb).length?`Bought separately: <b class="num">${fmt(sep)}</b>${pr&&sep>pr?` · customer saves <b class="num" style="color:var(--ok)">${fmt(sep-pr)}</b>`:''} · cost <b class="num">${fmt(cost)}</b>${pr?` · margin <b class="num">${fmt(pr-cost)}</b> (${Math.round((pr-cost)/pr*100)}%)`:''}`:''};
   const rcHtml=()=>Object.keys(rc).map(k=>{const v=S.inv.items[k];return v?`<div class="row" style="flex-wrap:nowrap"><span style="flex:1">${esc(v.name)}</span><input data-rq="${k}" type="number" step="any" value="${rc[k]}" style="width:100px"><span class="small muted" style="width:34px">${esc(v.unit)}</span><button class="btn sm ghost" data-rx="${k}" aria-label="Remove">✕</button></div>`:''}).join('')||'<p class="small muted">No ingredients yet.</p>';
   openModal(`<div class="dlg-h"><h2>${id?'Edit item':'New menu item'}</h2><button class="btn ghost" data-close>Cancel</button></div>
   <div class="dlg-b"><div class="fgrid"><label class="field"><span class="lbl">Name</span><input id="m_name" value="${esc(it.name||'')}" placeholder="Karak Chai"></label>
@@ -1499,18 +1509,27 @@ function itemForm(id){const it=id?S.menu.items[id]:{price:'',active:true,recipe:
    <div class="row"><label class="row small"><input type="checkbox" id="m_active" ${it.active!==false?'checked':''}> On sale</label><label class="row small"><input type="checkbox" id="m_fav" ${it.fav?'checked':''}> Show in Quick tab</label></div>
    <div class="panel" style="background:var(--surface-2)"><h3>Recipe (per one sold)</h3><div id="rcl" class="stack" style="gap:6px;margin-top:8px">${rcHtml()}</div>
    <div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="rcAdd"><option value="">Add ingredient…</option>${inv.map(v=>`<option value="${v.id}">${esc(v.name)} (${esc(v.unit)})</option>`).join('')}</select></div>
-   <p class="small muted" style="margin:8px 0 0">Cost from recipe: <b class="num" id="rcCost">${fmt(itemCost({recipe:rc}))}</b></p></div></div>
+   <p class="small muted" style="margin:8px 0 0">Cost from recipe: <b class="num" id="rcCost">${fmt(itemCost({recipe:rc}))}</b></p></div>
+   <div class="panel" style="background:var(--surface-2)"><h3>Combo / meal deal</h3><p class="small muted" style="margin:4px 0 0">Items included in this one. Their recipes are taken from stock when the combo is sold. Use the recipe above only for extras (e.g. a box or bag).</p><div id="cbl" class="stack" style="gap:6px;margin-top:8px">${cbHtml()}</div>
+   <div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="cbAdd"><option value="">Add menu item to the combo…</option>${others.map(m=>`<option value="${m.id}">${esc(m.name)} (${fmt(+m.price)})</option>`).join('')}</select></div>
+   <p class="small muted" id="cbSum" style="margin:8px 0 0">${cbSum()}</p></div></div>
   <div class="dlg-f">${id?'<button class="btn danger" id="mdel">Delete</button>':''}<button class="btn pri" id="msv">Save item</button></div>`,d=>{
+   const upCb=()=>{d.querySelector('#cbSum').innerHTML=cbSum()};
+   const bindCb=()=>{d.querySelectorAll('[data-cq]').forEach(x=>x.oninput=()=>{cb[x.dataset.cq]=Math.max(1,parseInt(x.value,10)||1);upCb()});
+     d.querySelectorAll('[data-cx]').forEach(x=>x.onclick=()=>{delete cb[x.dataset.cx];d.querySelector('#cbl').innerHTML=cbHtml();bindCb();upCb()})};bindCb();
+   d.querySelector('#cbAdd').onchange=e=>{const k=e.target.value;if(k&&!(k in cb)){cb[k]=1;d.querySelector('#cbl').innerHTML=cbHtml();bindCb();upCb()}e.target.value=''};
+   d.querySelector('#m_price').addEventListener('input',upCb);
    const bindRc=()=>{d.querySelectorAll('[data-rq]').forEach(x=>x.oninput=()=>{rc[x.dataset.rq]=+x.value||0;d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}))});
-     d.querySelectorAll('[data-rx]').forEach(x=>x.onclick=()=>{delete rc[x.dataset.rx];d.querySelector('#rcl').innerHTML=rcHtml();bindRc();d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}))})};bindRc();
+     d.querySelectorAll('[data-rx]').forEach(x=>x.onclick=()=>{delete rc[x.dataset.rx];d.querySelector('#rcl').innerHTML=rcHtml();bindRc();d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}));upCb()})};bindRc();
    d.querySelector('#rcAdd').onchange=e=>{const k=e.target.value;if(k&&!(k in rc)){rc[k]=1;d.querySelector('#rcl').innerHTML=rcHtml();bindRc();d.querySelector('#rcCost').textContent=fmt(itemCost({recipe:rc}))}e.target.value=''};
    d.querySelector('#msv').onclick=async()=>{const name=d.querySelector('#m_name').value.trim();const price=+d.querySelector('#m_price').value;if(!name||isNaN(price)){toast('Name and price are needed.');return}
      const fullRc={};Object.keys(it.recipe||{}).forEach(k=>fullRc[k]=0);Object.assign(fullRc,rc);
      const data={name,price:r2(price),cat:d.querySelector('#m_cat').value,code:d.querySelector('#m_code').value.trim(),cost:+d.querySelector('#m_cost').value||0,active:d.querySelector('#m_active').checked,fav:d.querySelector('#m_fav').checked};
+     const fullCb={};Object.keys(it.combo||{}).forEach(k=>fullCb[k]=0);Object.assign(fullCb,cb);
      const mid=id||uid('m');
      try{ // recipe stored whole (arrays/objects merge; zeroed keys are cleaned by a set of the item)
-       await upsert('cfg/menu',{cats:[],items:{}},{items:{[mid]:Object.assign({},data,{recipe:fullRc})}});closeModal();toast('Saved')}catch(e){fail(e)}};
-   const del=d.querySelector('#mdel');if(del)del.onclick=()=>upsert('cfg/menu',{cats:[],items:{}},{items:{[id]:{del:true,active:false}}}).then(()=>{closeModal();toast('Deleted')},fail)})}
+       await upsert('cfg/menu',{cats:[],items:{}},{items:{[mid]:Object.assign({},data,{recipe:fullRc,combo:fullCb})}});closeModal();toast('Saved')}catch(e){fail(e)}};
+   const del=d.querySelector('#mdel');if(del)del.onclick=()=>{const inC=menuItems().filter(m=>m.combo&&+m.combo[id]>0);if(inC.length){toast('Remove it from the combo first: '+inC.map(m=>m.name).join(', '));return}upsert('cfg/menu',{cats:[],items:{}},{items:{[id]:{del:true,active:false}}}).then(()=>{closeModal();toast('Deleted')},fail)}})}
 function catModsDraft(c){return modsForCat(Object.assign({},c,{mods:undefined}))}
 function catsForm(){let cats=clone({x:S.menu.cats||[]}).x;
   const draw=()=>openModal(`<div class="dlg-h"><h2>Categories</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b"><p class="small muted">"Stamps" means each cup sold in that category earns a loyalty stamp. Tap the options that suit each category; only those show for its items (on the till and for online customers).</p><div class="stack" style="gap:12px">${cats.map((c,i)=>`<div class="stack" style="gap:6px;border-bottom:1px dashed var(--line);padding-bottom:10px"><div class="row" style="flex-wrap:nowrap"><input data-cn="${i}" value="${esc(c.name)}" style="flex:1"><label class="row small" style="flex-wrap:nowrap"><input type="checkbox" data-cs="${i}" ${c.stamps?'checked':''}>Stamps</label><button class="btn sm ghost" data-up="${i}" aria-label="Move up">↑</button><button class="btn sm ghost" data-cx="${i}" aria-label="Remove">✕</button></div><div class="row" style="gap:6px">${(S.settings.mods||[]).map(m=>`<button type="button" class="chip ${(Array.isArray(c.mods)?modsForCat(c):catModsDraft(c)).includes(m)?'on':''}" data-cm="${i}" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div></div>`).join('')}</div><button class="btn" id="cadd">+ Category</button></div><div class="dlg-f"><button class="btn pri" id="csave">Save categories</button></div>`,d=>{
