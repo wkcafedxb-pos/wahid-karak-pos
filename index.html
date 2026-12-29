@@ -447,16 +447,22 @@ const staffList=()=>Object.entries(S.staff.items).map(([id,v])=>Object.assign({i
 const custList=()=>Object.entries(S.cust).map(([id,v])=>Object.assign({id},v)).filter(c=>!c.del).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
 const ordersOn=k=>Object.values(S.orders).filter(o=>o.date===k).sort((a,b)=>a.ts-b.ts);
 const live=o=>!o.void;
-function itemCost(it,dep){if(!it)return 0;dep=dep||0;const rc=it.recipe||{};const ks=Object.keys(rc).filter(k=>+rc[k]>0);const cb=it.combo||{};const cs=Object.keys(cb).filter(k=>k!=='_ch'&&+cb[k]>0&&S.menu.items[k]&&dep<3);
-  if(!ks.length&&!cs.length)return +it.cost||0;let c=0;for(const k of ks){const v=S.inv.items[k];if(v)c+=(+rc[k]||0)*(+v.cost||0)}for(const k of cs)c+=(+cb[k])*itemCost(S.menu.items[k],dep+1);if(!ks.length&&cs.length)c+=+it.cost||0;return r2(c+(+it.pack||0))}
+/* cost of one item: its recipe at average cost + items inside a combo (+ the cheapest pick of each choice, unless noCh)
+   type 'dine' leaves out packing materials. "Cost without recipe" is used only when there is no recipe and nothing inside. */
+function itemCost(it,dep,type,noCh){if(!it)return 0;dep=dep||0;const rc=it.recipe||{};const ks=Object.keys(rc).filter(k=>+rc[k]>0&&S.inv.items[k]);const cb=it.combo||{};
+  const cs=dep<3?Object.keys(cb).filter(k=>k!=='_ch'&&+cb[k]>0&&S.menu.items[k]&&!S.menu.items[k].del):[];const gs=dep<3&&!noCh?((cb._ch)||[]):[];
+  if(!ks.length&&!cs.length&&!gs.length)return +it.cost||0;let c=0;
+  for(const k of ks){const v=S.inv.items[k];if(type==='dine'&&v.pack)continue;c+=(+rc[k])*(+v.cost||0)}
+  for(const k of cs)c+=(+cb[k])*itemCost(S.menu.items[k],dep+1,type);
+  for(const g of gs){const o=Object.keys(g.o||{}).filter(k=>S.menu.items[k]&&!S.menu.items[k].del);if(o.length)c+=Math.min(...o.map(k=>itemCost(S.menu.items[k],dep+1,type)))}
+  return r2(c+(+it.pack||0))}
 /* materials used by one of this item, including the items inside a combo */
 function effRecipe(it,dep){const out={};if(!it)return out;dep=dep||0;const rc=it.recipe||{};for(const k in rc)if(+rc[k]>0)out[k]=(out[k]||0)+(+rc[k]);
   const cb=it.combo||{};if(dep<3)for(const k in cb){if(k==='_ch')continue;const q=+cb[k]||0;const sub=S.menu.items[k];if(q<=0||!sub||sub.del)continue;const r=effRecipe(sub,dep+1);for(const m in r)out[m]=(out[m]||0)+r[m]*q}return out}
 function lineRecipe(l,type){const it=S.menu.items[l.i];const out=effRecipe(it);for(const c of l.cx||[]){const r=effRecipe(S.menu.items[c]);for(const k in r)out[k]=(out[k]||0)+r[k]}
   if(type==='dine')for(const k in out){const v=S.inv.items[k];if(v&&v.pack)delete out[k]}return out}
 /* packing materials (cups, lids, boxes, bags) are only used for takeaway, car and delivery orders */
-function lineCost(l,type){const rc=lineRecipe(l,type);const it=S.menu.items[l.i];let c=0,any=false;for(const k in rc){const v=S.inv.items[k];if(v){c+=rc[k]*(+v.cost||0);any=true}}
-  if(!any)return r2(itemCost(it)+(l.cx||[]).reduce((a,x)=>a+itemCost(S.menu.items[x]),0));return r2(c+(+(it&&it.pack)||0))}
+function lineCost(l,type){const it=S.menu.items[l.i];if(!it)return +l.c||0;return r2(itemCost(it,0,type,true)+(l.cx||[]).reduce((a,x)=>a+itemCost(S.menu.items[x],0,type),0))}
 const comboCh=it=>((it&&it.combo&&it.combo._ch)||[]).filter(g=>g&&Object.keys(g.o||{}).some(k=>S.menu.items[k]&&!S.menu.items[k].del));
 const isCombo=it=>!!(it&&it.combo&&(comboCh(it).length||Object.keys(it.combo).some(k=>k!=='_ch'&&+it.combo[k]>0&&S.menu.items[k]&&!S.menu.items[k].del)));
 function comboTxt(id){const it=S.menu.items[id];if(!isCombo(it))return'';return Object.entries(it.combo).filter(([k,q])=>k!=='_ch'&&+q>0&&S.menu.items[k]&&!S.menu.items[k].del).map(([k,q])=>(+q>1?q+'× ':'')+S.menu.items[k].name).join(' + ')}
@@ -644,7 +650,7 @@ function afterSell(){const q=$('#q');if(q){q.oninput=()=>{if(/^\S+@\S+\.\S+$/.te
 function repaintCart(){const p=$('#cartPane');if(p&&UI.view==='sell'){paint()}}
 function addItem(id,opts){const it=S.menu.items[id];if(!it)return;try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}opts=opts||{};
   const m=opts.m||[];const cx=opts.cx||[];const ex=cart.lines.find(l=>l.i===id&&!l.note&&JSON.stringify(l.m||[])===JSON.stringify(m)&&JSON.stringify(l.cx||[])===JSON.stringify(cx)&&l.p===(opts.p!=null?opts.p:+it.price));
-  if(ex)ex.q++;else cart.lines.push({k:uid('l'),i:id,n:it.name,p:opts.p!=null?opts.p:+it.price,q:1,m,note:'',c:r2(itemCost(it)+cx.reduce((a,c)=>a+itemCost(S.menu.items[c]),0)),cat:it.cat||'',...(cx.length?{cx}:{})});
+  if(ex)ex.q++;else cart.lines.push({k:uid('l'),i:id,n:it.name,p:opts.p!=null?opts.p:+it.price,q:1,m,note:'',c:lineCost({i:id,cx},cart.type),cat:it.cat||'',...(cx.length?{cx}:{})});
   saveCart();repaintCart()}
 /* combo with choices: customer picks one from each group (e.g. the juice) */
 function comboPick(id,done){const it=S.menu.items[id];const gs=comboCh(it);if(!gs.length){done({});return}const sel=gs.map(()=>null);
