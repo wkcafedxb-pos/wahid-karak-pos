@@ -1543,13 +1543,14 @@ function purForm(pre){pre=pre||{};const ed=pre.edit||null;let lines=(pre.lines||
   draw()}
 const PMETH={cash:'Cash from the drawer',petty:'Petty cash',cashout:'Cash (owner, not from drawer)',bank:'Bank transfer',card:'Card',cheque:'Cheque'};
 const pmKey=p=>p.petty?'petty':p.method==='cash'?(p.drawer?'cash':'cashout'):(p.method||'cash');
+function posVno(p){const same=Object.values(S.pur).filter(x=>!x.del&&x.paid&&x.payDate===p.payDate).sort((a,b)=>((a.payTs||a.ts||0)-(b.payTs||b.ts||0))||String(a.id).localeCompare(String(b.id)));return 'PV-POS-'+p.payDate.replace(/-/g,'')+'-'+(same.findIndex(x=>x.id===p.id)+1)}
 function payLabel(p){return p.paid?`Paid · ${esc(PMETH[pmKey(p)]||p.method)} · ${dstr(p.payDate||p.date)}${p.payRef?' · ref '+esc(p.payRef):''}`:'<b style="color:var(--warn)">Unpaid</b>'}
 function purView(id){const p=S.pur[id];if(!p)return;const mgr=isManagerUnlocked()&&S.mode!=='readonly';const edits=Object.values(p.edits||{}).sort((a,b)=>b.ts-a.ts);
   openModal(`<div class="dlg-h"><h2>${esc(supName(p.sup))}</h2><button class="btn ghost" data-close>Close</button></div>
   <div class="dlg-b"><p class="muted" style="margin:0">${dstr(p.date)} · invoice ${esc(p.inv||'—')}</p>
   <table><tbody>${(p.lines||[]).map(l=>`<tr><td>${esc(invName(l.i))}</td><td class="r">${fmt(l.q)} ${esc(invUnit(l.i))}</td><td class="r">${fmt(l.amt)}</td><td class="small muted">${l.exp?'use by '+dstr(l.exp):''}</td></tr>`).join('')}</tbody></table>
   <div class="tl"><span>Subtotal</span><span>${fmt(p.sub)}</span></div><div class="tl"><span>VAT</span><span>${fmt(p.vat)}</span></div><div class="tl total"><span>Total</span><span>${aed(p.total)}</span></div>
-  <div class="panel" style="background:var(--surface-2);padding:10px 12px"><div class="lbl">Payment</div><div style="margin-top:2px">${payLabel(p)}</div>
+  <div class="panel" style="background:var(--surface-2);padding:10px 12px"><div class="lbl">Payment</div><div style="margin-top:2px">${payLabel(p)}</div>${p.paid&&p.payDate?`<div class="small muted" style="margin-top:4px">Payment voucher <b class="num">${posVno(p)}</b> · print it in Accounts: open the POS day ${dstr(p.payDate)} → Supplier bills, payments and expenses.</div>`:''}
    ${edits.length?`<div class="small muted" style="margin-top:6px">${edits.slice(0,5).map(e=>`Changed ${new Date(e.ts).toLocaleDateString('en-GB')} ${tstr(e.ts)} by ${esc(e.by||'—')}: ${esc(e.from)} → ${esc(e.to)}`).join('<br>')}</div>`:''}</div></div>
   <div class="dlg-f">${mgr?'<button class="btn danger" id="pdel">Delete</button><button class="btn" id="pbill">Edit bill</button>':''}${p.paid?(mgr?'<button class="btn" id="pedit">Edit payment</button>':''):(S.mode!=='readonly'?'<button class="btn pri" id="ppay">Pay supplier</button>':'')}</div>`,d=>{
    const pp=d.querySelector('#ppay');if(pp)pp.onclick=()=>supPayForm(p,false);
