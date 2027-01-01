@@ -1157,6 +1157,22 @@ function statementDialog(id){const c=S.cust[id];if(!c)return;let k='month';
 function printDoc(name,html){const pa=$('#printArea');pa.innerHTML=html;pa.className='a4doc';
   $('#pageStyle').textContent='@page{size:A4;margin:12mm 12mm 14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:8pt;color:#555}}';
   setTimeout(()=>{try{window.print()}catch(e){toast('Printing is not available on this device.')}},60)}
+/* printable stock count sheet, grouped by storage place */
+function countSheetForm(){openModal(`<div class="dlg-h"><h2>Print count sheet</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
+  <p class="small muted" style="margin:0">A sheet to walk round the store with a pen. Enter the counts afterwards in <b>Stock count</b>.</p>
+  <label class="row small"><input type="checkbox" id="cs_grp" checked> Group by storage place (dry store, fridge, freezer, counter)</label>
+  <label class="row small"><input type="checkbox" id="cs_sys"> Show what the system expects <span class="muted">(leave off for an honest blind count)</span></label>
+  <label class="row small"><input type="checkbox" id="cs_zero" checked> Include items showing zero or less</label></div>
+  <div class="dlg-f"><button class="btn pri" id="cs_go">Print</button></div>`,d=>{d.querySelector('#cs_go').onclick=()=>{printCountSheet({grp:d.querySelector('#cs_grp').checked,sys:d.querySelector('#cs_sys').checked,zero:d.querySelector('#cs_zero').checked});closeModal()}})}
+function printCountSheet(o){const st=stockNow();const S2=S.settings;let list=invItems().filter(v=>o.zero||(st[v.id]||0)>0.0001).sort((a,b)=>a.name.localeCompare(b.name));
+  const ORDER=['Dry store','Fridge','Freezer','Counter'];const groups={};list.forEach(v=>{const g=o.grp?(v.store||'Other'):'All materials';(groups[g]=groups[g]||[]).push(v)});
+  const gk=Object.keys(groups).sort((a,b)=>((ORDER.indexOf(a)+1)||99)-((ORDER.indexOf(b)+1)||99)||a.localeCompare(b));let n=0;
+  const html=`<div class="sd"><div class="sd-h"><div><div class="sd-n">${esc(S2.name)}</div><div>${esc(S2.addr||'')}</div></div><div class="sd-t"><div class="sd-tt">Stock count sheet</div><div>Date: ____ / ____ / ________</div><div>Time: ________</div></div></div>
+   ${gk.map(g=>`<h3 style="margin:10pt 0 4pt;font-size:11pt">${esc(g)} <span style="font-weight:400;color:#666">(${groups[g].length})</span></h3><table><thead><tr><th style="width:5%">#</th><th>Material</th><th style="width:9%">Unit</th>${o.sys?'<th class="r" style="width:12%">System</th>':''}<th style="width:20%">Counted</th><th style="width:22%">Note</th></tr></thead><tbody>
+    ${groups[g].map(v=>`<tr><td>${++n}</td><td>${esc(v.name)}${bF(v)?`<div class="it">1 ${esc(v.bu)} = ${fmt(bF(v))} ${esc(v.unit)}</div>`:''}</td><td>${esc(v.unit)}</td>${o.sys?`<td class="r">${fmt(st[v.id]||0)}</td>`:''}<td style="border-bottom:1px solid #999"></td><td style="border-bottom:1px solid #ddd"></td></tr>`).join('')}</tbody></table>`).join('')}
+   <p style="margin-top:10pt;font-size:9pt;color:#555">Count in the unit shown. Open packs: estimate the part left (e.g. 0.5). ${n} materials.</p>
+   <div style="display:flex;gap:30pt;margin-top:22pt;font-size:10pt"><div style="flex:1;border-top:1px solid #000;padding-top:3pt">Counted by</div><div style="flex:1;border-top:1px solid #000;padding-top:3pt">Checked by</div></div></div>`;
+  printDoc('stock-count-sheet-'+today()+'.pdf',html)}
 function printStatement(D){const st=S.settings,c=D.c;
   const html=`<div class="sd"><div class="sd-h"><div><div class="sd-n">${esc(st.name)}</div><div>${esc(st.addr)}</div><div>${[st.phone?'Tel '+esc(st.phone):'',st.trn?'TRN '+esc(st.trn):''].filter(Boolean).join(' · ')}</div></div>
    <div class="sd-t"><div class="sd-tt">Statement of account</div><div>Date: ${dstr(today())}</div><div>Period: ${esc(stmtPeriodLabel(D))}</div></div></div>
@@ -1372,7 +1388,7 @@ const payables=()=>purList().filter(p=>!p.paid);
 RENDER.stock=function(){
   const nx=expiringBatches().length;const tabs=[['levels','Stock levels'],['expiry','Use by'+(nx?' ('+nx+')':'')],['reorder','Reorder'],['purchases','Purchases'],['suppliers','Suppliers'],['moves','Movements']];
   const t=UI.rmTab||'levels';
-  const head=`<div class="topbar"><h1>Raw materials</h1><div class="row"><button class="btn" data-a="fullCount">Stock count</button><button class="btn" data-a="waste">Record wastage</button><button class="btn pri" data-a="newPur">+ Purchase</button></div></div>
+  const head=`<div class="topbar"><h1>Raw materials</h1><div class="row"><button class="btn" data-a="countSheet">Print count sheet</button><button class="btn" data-a="fullCount">Stock count</button><button class="btn" data-a="waste">Record wastage</button><button class="btn pri" data-a="newPur">+ Purchase</button></div></div>
    <div class="seg" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button class="${t===k?'on':''}" data-a="rmTab" data-v="${k}">${l}</button>`).join('')}</div>`;
   return head+(RM[t]||RM.levels)();
 };
@@ -1582,11 +1598,11 @@ function wasteForm(id,q0,r0){
    const v=S.inv.items[i];const cur=stockNow()[i];const ts=Date.now();const m=mkey(ts);const rec={id:uid('w'),t:'waste',ts,date:dkey(ts),i,q,val:r2(q*(+v.cost||0)),reason:d.querySelector('#w_r').value,note:d.querySelector('#w_n').value.trim(),by:cashier};
    try{await upsert('mov/'+m,{m,o:{}},{o:{[rec.id]:rec}});await upsert('cfg/inv',{items:{}},{items:{[i]:{qty:r2(cur-q),asOf:ts}}});closeModal();toast('Wastage recorded · '+aed(rec.val))}catch(e){fail(e)}}})}
 function countForm(id){wholeCount(id?[id]:null)}
-function wholeCount(ids){const st=stockNow();const list=invItems().filter(v=>!ids||ids.includes(v.id));
+function wholeCount(ids){const st=stockNow();const SO=['Dry store','Fridge','Freezer','Counter'];const list=invItems().filter(v=>!ids||ids.includes(v.id)).sort((a,b)=>(((SO.indexOf(a.store||'Other')+1)||99)-((SO.indexOf(b.store||'Other')+1)||99))||a.name.localeCompare(b.name));
   openModal(`<div class="dlg-h"><h2>${ids?'Count '+esc(list[0].name):'Stock count'}</h2><button class="btn ghost" data-close>Cancel</button></div>
   <div class="dlg-b"><p class="small muted" style="margin:0">Enter what is actually on the shelf. Leave a box empty to skip that item.</p>
-  <div class="tbl-wrap"><table><thead><tr><th>Material</th><th class="r">System</th><th>Counted</th></tr></thead><tbody>${list.map(v=>`<tr><td>${esc(v.name)} <span class="small muted">${esc(v.store||'')}</span></td><td class="r">${fmt(st[v.id])} ${esc(v.unit)}</td><td style="min-width:110px"><input data-cnt="${v.id}" type="number" step="any" ${ids?`value="${st[v.id]}"`:''}></td></tr>`).join('')}</tbody></table></div></div>
-  <div class="dlg-f"><button class="btn pri" id="cg">Save count</button></div>`,d=>{d.querySelector('#cg').onclick=async()=>{const ts=Date.now();const m=mkey(ts);const movs={};const patch={};let lost=0,used=0;const rm=recipeMats();
+  <div class="tbl-wrap"><table><thead><tr><th>Material</th><th class="r">System</th><th>Counted</th></tr></thead><tbody>${list.map((v,ix)=>`<tr><td><span class="small muted num">${ix+1}.</span> ${esc(v.name)} <span class="small muted">${esc(v.store||'')}</span></td><td class="r">${fmt(st[v.id])} ${esc(v.unit)}</td><td style="min-width:110px"><input data-cnt="${v.id}" type="number" step="any" ${ids?`value="${st[v.id]}"`:''}></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="dlg-f"><button class="btn" id="cgp">Print count sheet</button><button class="btn pri" id="cg">Save count</button></div>`,d=>{const cgp=d.querySelector('#cgp');if(cgp)cgp.onclick=()=>printCountSheet({grp:true,sys:false,zero:true});d.querySelector('#cg').onclick=async()=>{const ts=Date.now();const m=mkey(ts);const movs={};const patch={};let lost=0,used=0;const rm=recipeMats();
    d.querySelectorAll('[data-cnt]').forEach(x=>{if(x.value==='')return;const i=x.dataset.cnt;const q=+x.value;const diff=r2(q-st[i]);patch[i]={qty:q,asOf:ts};
      if(Math.abs(diff)>0.0001){const v=S.inv.items[i];const val=r2(diff*(+v.cost||0));const nr=!rm.has(i);if(val<0){if(nr)used+=-val;else lost+=-val}const id=uid('c');movs[id]=Object.assign({id,t:'count',ts,date:dkey(ts),i,diff,val,reason:nr?'Used (from stock count)':'Stock count',by:cashier},nr?{norc:1}:{})}});
    if(!Object.keys(patch).length){toast('Nothing entered.');return}
@@ -2006,7 +2022,7 @@ const A={
   newInv:()=>invForm(null),editInv:d=>invForm(d.id),stockCard:d=>stockCard(d.id),
   recv:d=>{const v=S.inv.items[d.id];purForm({lines:[{i:d.id}],sup:v&&v.sup})},count:d=>countForm(d.id),waste:d=>wasteForm(d.id||''),expWaste:d=>wasteForm(d.id,d.q,'Expired'),fullCount:()=>wholeCount(null),
   rmTab:d=>{UI.rmTab=d.v;paint()},newPur:()=>{if(!invItems().length){toast('Add a raw material first.');return}purForm({})},purView:d=>purView(d.id),
-  newSup:()=>supForm(null),editSup:d=>supForm(d.id),supLedger:d=>supLedger(d.id),poNew:d=>{if(!d.sup&&!supList().length){toast('Add a supplier first.');UI.rmTab='suppliers';paint();return}poForm(d.sup)},poView:d=>poView(d.id),
+  newSup:()=>supForm(null),countSheet:()=>countSheetForm(),editSup:d=>supForm(d.id),supLedger:d=>supLedger(d.id),poNew:d=>{if(!d.sup&&!supList().length){toast('Add a supplier first.');UI.rmTab='suppliers';paint();return}poForm(d.sup)},poView:d=>poView(d.id),
   poRecv:d=>{const p=S.po[d.id];if(p)purForm({sup:p.sup,po:p.id,lines:p.lines.map(l=>({i:l.i,q:l.q}))})},
   printRep:()=>{const d=reportData();if(d)printText(`report-${d.f}-to-${d.t}.pdf`,docOnRoll()?reportText(d,paperW()):reportText(d),docOnRoll()?'receipt':'a4')},
   csvPur:()=>{const d=reportData();if(!d)return;const rows=[['Date','Supplier','Invoice','Material','Qty','Unit','Amount excl VAT','Bill VAT','Bill total','Paid','Method']];d.purs.filter(p=>!p.del).forEach(p=>(p.lines||[]).forEach((l,i)=>rows.push([p.date,supName(p.sup),p.inv,invName(l.i),l.q,invUnit(l.i),l.amt,i?'':p.vat,i?'':p.total,p.paid?'yes':'no',p.method||''])));saveFile(`purchases-${d.f}-to-${d.t}.csv`,csv(rows))},
