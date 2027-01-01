@@ -311,6 +311,14 @@ svg.chart .pt{fill:var(--cardamom)}
 main.fill{display:flex;flex-direction:column}main.fill>.sell{flex:1;min-height:0;height:auto}
 @media (pointer:coarse){.tile:hover{border-color:var(--line)}.cl:hover{background:none}.nav:not(.on):hover{background:none;opacity:.72}.btn:hover{border-color:var(--line)}}
 
+.ss{position:relative;width:100%;min-width:0}.ss-native{display:none!important}
+.ss-in{width:100%;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px;text-overflow:ellipsis}
+.ss.open .ss-in{border-color:var(--karak);outline:2px solid color-mix(in srgb,var(--karak) 30%,transparent);background-image:none}
+.ss-list{display:none;position:fixed;z-index:400;max-height:300px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(40,20,5,.22);padding:4px}
+.ss.open .ss-list{display:block}
+.ss-it{padding:9px 10px;border-radius:7px;cursor:pointer;font-size:14px;line-height:1.3}
+.ss-it.on{background:var(--karak-soft)}.ss-it.sel{font-weight:700}.ss-it.new{color:var(--karak);font-weight:700}
+.ss-empty{padding:10px;color:var(--muted);font-size:13px}
 </style>
 
 </head>
@@ -461,6 +469,39 @@ function effRecipe(it,dep){const out={};if(!it)return out;dep=dep||0;const rc=it
   const cb=it.combo||{};if(dep<3)for(const k in cb){if(k==='_ch')continue;const q=+cb[k]||0;const sub=S.menu.items[k];if(q<=0||!sub||sub.del)continue;const r=effRecipe(sub,dep+1);for(const m in r)out[m]=(out[m]||0)+r[m]*q}return out}
 /* materials used in at least one recipe (directly, in a combo or as a combo choice) */
 function recipeMats(){const set=new Set();for(const it of Object.values(S.menu.items||{})){if(!it||it.del)continue;Object.keys(effRecipe(it)).forEach(k=>set.add(k))}return set}
+
+/* searchable dropdowns: long lists in forms get a type-to-search box (keeps the original select underneath) */
+function enhanceSelect(sel){if(sel.dataset.ss||sel.multiple||sel.classList.contains('nosearch')||sel.closest('.seg'))return;
+  const real=[...sel.options].filter(o=>o.value&&!o.value.startsWith('_new'));if(real.length<8)return;sel.dataset.ss=1;
+  const w=document.createElement('div');w.className='ss';sel.parentNode.insertBefore(w,sel);w.appendChild(sel);sel.classList.add('ss-native');
+  const inp=document.createElement('input');inp.type='text';inp.className='ss-in';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('aria-label','Search');
+  const list=document.createElement('div');list.className='ss-list';list.setAttribute('role','listbox');w.append(inp,list);
+  const txt=o=>o.text.replace(/\s+/g,' ').trim();
+  const label=()=>{const o=sel.options[sel.selectedIndex];inp.value=o&&o.value?txt(o):'';inp.placeholder=(o&&!o.value?txt(o).replace(/^—\s*|\s*—$/g,'')||'':'')||'Type to search…';if(inp.placeholder==='')inp.placeholder='Type to search…'};label();
+  let cur=[],hi=0,q='';
+  const place=()=>{const r=inp.getBoundingClientRect();const below=innerHeight-r.bottom;list.style.left=Math.max(4,Math.min(r.left,innerWidth-Math.max(r.width,260)-4))+'px';list.style.width=Math.max(r.width,260)+'px';
+    if(below<220&&r.top>below){list.style.top='';list.style.bottom=(innerHeight-r.top+4)+'px';list.style.maxHeight=Math.min(300,r.top-12)+'px'}else{list.style.bottom='';list.style.top=(r.bottom+4)+'px';list.style.maxHeight=Math.min(300,below-12)+'px'}};
+  const render=()=>{const ws=q.toLowerCase().split(/\s+/).filter(Boolean);const items=[...sel.options].map((o,i)=>({i,o,t:txt(o),v:o.value})).filter(x=>!x.o.disabled&&x.v);
+    const news=items.filter(x=>x.v.startsWith('_new'));const rest=items.filter(x=>!x.v.startsWith('_new'));
+    const hit=ws.length?rest.filter(x=>ws.every(w=>x.t.toLowerCase().includes(w))).sort((a,b)=>(b.t.toLowerCase().startsWith(ws[0])-a.t.toLowerCase().startsWith(ws[0]))):rest;
+    cur=ws.length?hit.concat(news):news.concat(hit);hi=ws.length?0:Math.max(0,cur.findIndex(x=>x.i===sel.selectedIndex));
+    list.innerHTML=cur.map((x,k)=>{const nw=x.v.startsWith('_new');return `<div class="ss-it ${nw?'new':''} ${k===hi?'on':''} ${x.i===sel.selectedIndex?'sel':''}" data-k="${k}" role="option">${nw&&q.trim()?esc(x.t.replace(/…$/,'')+': “'+q.trim()+'”'):esc(x.t)}</div>`}).join('')||'<div class="ss-empty">No match.</div>';
+    if(ws.length&&!hit.length&&!news.length)list.innerHTML='<div class="ss-empty">No match.</div>';
+    const on=list.querySelector('.ss-it.on');if(on)on.scrollIntoView({block:'nearest'})};
+  const open=()=>{w.classList.add('open');q='';render();place();inp.select()};
+  const close=()=>{w.classList.remove('open');label()};
+  const pick=x=>{sel.selectedIndex=x.i;sel.dataset.q=x.v.startsWith('_new')?q.trim().replace(/\s+/g,' ').replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase()):'';close();sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));setTimeout(label,0)};
+  inp.addEventListener('focus',open);inp.addEventListener('click',()=>{if(!w.classList.contains('open'))open()});
+  inp.addEventListener('input',()=>{w.classList.add('open');q=inp.value;render();place()});
+  inp.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!w.classList.contains('open')){open();return}hi=Math.max(0,Math.min(cur.length-1,hi+(e.key==='ArrowDown'?1:-1)));list.querySelectorAll('.ss-it').forEach((n,k)=>n.classList.toggle('on',k===hi));const on=list.querySelector('.ss-it.on');if(on)on.scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'){e.preventDefault();if(cur[hi])pick(cur[hi])}else if(e.key==='Escape'){e.stopPropagation();close();inp.blur()}else if(e.key==='Tab'){if(w.classList.contains('open')&&q&&cur[hi])pick(cur[hi]);else close()}});
+  list.addEventListener('mousedown',e=>{const it=e.target.closest('.ss-it');if(!it)return;e.preventDefault();pick(cur[+it.dataset.k])});
+  inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)close()},150));
+  sel.addEventListener('change',label);
+  new MutationObserver(label).observe(sel,{childList:true,subtree:true})}
+document.addEventListener('scroll',e=>{document.querySelectorAll('.ss.open').forEach(w=>{if(!w.contains(e.target))w.classList.remove('open')})},true);
+function enhanceIn(root){if(root)root.querySelectorAll('select').forEach(enhanceSelect)}
+(()=>{const run=()=>{const m=document.getElementById('modal');if(m)enhanceIn(m)};const mo=new MutationObserver(()=>run());const start=()=>{const m=document.getElementById('modal');if(m)mo.observe(m,{childList:true,subtree:true});run()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start()})();
 function lineRecipe(l,type){const it=S.menu.items[l.i];const out=effRecipe(it);for(const c of l.cx||[]){const r=effRecipe(S.menu.items[c]);for(const k in r)out[k]=(out[k]||0)+r[k]}
   if(type==='dine')for(const k in out){const v=S.inv.items[k];if(v&&v.pack)delete out[k]}return out}
 /* packing materials (cups, lids, boxes, bags) are only used for takeaway, car and delivery orders */
@@ -1424,7 +1465,7 @@ function lastPriceFor(id,q,amt){const v=id&&S.inv.items[id];if(!v)return{ph:'',h
     else html+=' · <span class="pill p-mute">same price</span>'}
   else if(qn>0)html+=` · expected about <b class="num">AED ${fmt(unit*qn)}</b> for ${fmt(qn)} ${u}`;
   return{ph,html}}
-function purForm(pre){pre=pre||{};let lines=(pre.lines||[{}]).map(l=>({i:l.i||'',q:l.q||'',amt:l.amt||'',exp:l.exp||'',u:''}));const sq=l=>(+l.q||0)*(l.u==='b'?bF(S.inv.items[l.i])||1:1);
+function purForm(pre){pre=pre||{};const ed=pre.edit||null;let lines=(pre.lines||[{}]).map(l=>({i:l.i||'',q:l.bq?l.bq:(l.q||''),amt:l.amt||'',exp:l.exp||'',u:l.bq?'b':''}));const sq=l=>(+l.q||0)*(l.u==='b'?bF(S.inv.items[l.i])||1:1);
   let sup=pre.sup||'';let newSup=false;
   const UNITS=['kg','g','L','ml','pcs','pack','box','bottle','can','tin','bag','dozen'];
   const draw=()=>{const sups=supList();const opts=invItems().map(v=>`<option value="${v.id}">${esc(v.name)} (${esc(v.unit)})</option>`).join('');
@@ -1434,7 +1475,7 @@ function purForm(pre){pre=pre||{};let lines=(pre.lines||[{}]).map(l=>({i:l.i||''
      <div class="row" style="flex-wrap:wrap;margin-top:6px"><span class="small muted">Bought in (optional)</span><input id="nm_bu${ix}" placeholder="e.g. carton" style="width:110px"><span class="small muted">=</span><input id="nm_bf${ix}" type="number" step="any" min="0" placeholder="qty" style="width:80px"><span class="small muted" id="nm_bul${ix}">kg</span>
       <label class="row small"><input type="checkbox" id="nm_pack${ix}"> Packing material</label></div>
      <div class="row" style="margin-top:8px"><button class="btn sm pri" data-nmgo="${ix}">Add material</button><button class="btn sm ghost" data-nmx="${ix}">Cancel</button><span class="small muted">For kg and L, recipes use g and ml automatically.</span></div></div></td></tr>`;
-   openModal(`<div class="dlg-h"><h2>Record purchase</h2><button class="btn ghost" data-close>Cancel</button></div>
+   openModal(`<div class="dlg-h"><h2>${ed?'Edit purchase':'Record purchase'}</h2><button class="btn ghost" data-close>Cancel</button></div>
    <div class="dlg-b"><div class="fgrid"><label class="field"><span class="lbl">Supplier</span><select id="p_sup"><option value="">— choose —</option><option value="_new" ${newSup?'selected':''}>+ New supplier…</option>${sups.map(s=>`<option value="${s.id}" ${s.id===sup&&!newSup?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
     <label class="field"><span class="lbl">Supplier invoice no.</span><input id="p_inv" value="${esc(pre.inv||'')}" placeholder="e.g. INV-4471"></label>
     <label class="field"><span class="lbl">Date</span><input id="p_date" type="date" max="${today()}" value="${esc(pre.date||today())}"></label>${nsHtml}</div>
@@ -1442,18 +1483,19 @@ function purForm(pre){pre=pre||{};let lines=(pre.lines||[{}]).map(l=>({i:l.i||''
      <tr><td colspan="5" style="padding-top:0;border-bottom:1px solid var(--line)"><div class="small" id="lph${ix}" style="position:sticky;left:0;max-width:min(560px,calc(100vw - 56px));white-space:normal;line-height:1.5">${lastPriceFor(l.i,sq(l),l.amt).html}</div></td></tr>${l.nw?nmHtml(l,ix):''}`).join('')}</tbody></table></div>
     <div><button class="btn sm" id="addl">+ Line</button></div>
     <label class="row small"><input type="checkbox" id="p_vat" ${pre.vat===false?'':'checked'}> Supplier's tax invoice with ${SUP_VAT}% VAT${vatReg()?'':' <span class="muted">(paid as part of the cost, since we are not VAT registered)</span>'}</label>
-    <label class="field"><span class="lbl">Payment</span><select id="p_pay">${[['credit','On credit — pay supplier later'],['cash','Paid cash from the drawer'],['cashout','Paid cash (owner, not from drawer)'],['card','Paid by card'],['bank','Bank transfer']].map(([v,n])=>`<option value="${v}" ${pre.pay===v?'selected':''}>${n}</option>`).join('')}</select></label>
+    ${ed?`<div class="panel" style="background:var(--surface-2);padding:10px 12px"><div class="lbl">Payment</div><div>${payLabel(ed)}</div><div class="small muted">Change it with <b>Edit payment</b> on the bill.</div></div><input type="hidden" id="p_pay" value="${ed.paid?'keep':'credit'}">`:''}
+    <label class="field" ${ed?'style="display:none"':''}><span class="lbl">Payment</span><select id="p_pay${ed?'x':''}">${[['credit','On credit — pay supplier later'],['cash','Paid cash from the drawer'],['cashout','Paid cash (owner, not from drawer)'],['card','Paid by card'],['bank','Bank transfer']].map(([v,n])=>`<option value="${v}" ${pre.pay===v?'selected':''}>${n}</option>`).join('')}</select></label>
     <div class="tl total"><span>Total</span><span id="p_tot">AED 0.00</span></div></div>
-   <div class="dlg-f"><button class="btn pri" id="pgo">Save & add to stock</button></div>`,d=>{
+   <div class="dlg-f"><button class="btn pri" id="pgo">${ed?'Save changes':'Save & add to stock'}</button></div>`,d=>{
     const keep=()=>{const sv=d.querySelector('#p_sup').value;if(sv!=='_new')sup=sv;pre.inv=d.querySelector('#p_inv').value;pre.vat=d.querySelector('#p_vat').checked;pre.date=d.querySelector('#p_date').value;pre.pay=d.querySelector('#p_pay').value};
     const tot=()=>{const sub=lines.reduce((s,l)=>s+(+l.amt||0),0);const vat=d.querySelector('#p_vat').checked?r2(sub*SUP_VAT/100):0;d.querySelector('#p_tot').textContent=aed(sub+vat);return{sub:r2(sub),vat}};
     d.querySelectorAll('[data-li]').forEach(x=>x.oninput=x.onchange=()=>{const ix=+x.dataset.li;const l=lines[ix];
-      if(x.dataset.f==='i'&&x.value==='_new'){keep();l.i='';l.nw=1;draw();const n=document.querySelector('#nm_name'+ix);if(n)n.focus();return}
+      if(x.dataset.f==='i'&&x.value==='_new'){const pq=x.dataset.q||'';keep();l.i='';l.nw=1;draw();const n=document.querySelector('#nm_name'+ix);if(n){n.value=pq;n.focus()}return}
       if(x.dataset.f==='i'&&l.nw){delete l.nw;l.i=x.value;keep();draw();return}
       l[x.dataset.f]=x.value;tot();
       if(x.dataset.f==='i'){l.u='';const has=!!d.querySelector(`[data-li="${ix}"][data-f="u"]`);if(has!==!!bF(S.inv.items[l.i])){keep();draw();return}}const lp=lastPriceFor(l.i,sq(l),l.amt);const h=d.querySelector('#lph'+ix);if(h)h.innerHTML=lp.html;const a=d.querySelector(`[data-li="${ix}"][data-f="amt"]`);if(a)a.placeholder=lp.ph});
     d.querySelector('#p_vat').onchange=tot;tot();
-    d.querySelector('#p_sup').onchange=e=>{if(e.target.value==='_new'){keep();newSup=true;draw();const n=document.querySelector('#ns_name');if(n)n.focus();return}sup=e.target.value;if(newSup){newSup=false;keep();draw()}};
+    d.querySelector('#p_sup').onchange=e=>{if(e.target.value==='_new'){const pq=e.target.dataset.q||'';keep();newSup=true;draw();const n=document.querySelector('#ns_name');if(n){n.value=pq;n.focus()}return}sup=e.target.value;if(newSup){newSup=false;keep();draw()}};
     const nsx=d.querySelector('#ns_x');if(nsx)nsx.onclick=()=>{newSup=false;keep();draw()};
     const nsg=d.querySelector('#ns_go');if(nsg)nsg.onclick=async()=>{const name=d.querySelector('#ns_name').value.trim();if(!name){toast('Enter the supplier name.');return}
       const ex=supList().find(x=>x.name.trim().toLowerCase()===name.toLowerCase());if(ex){sup=ex.id;newSup=false;keep();draw();toast('Already listed · selected');return}
@@ -1474,6 +1516,17 @@ function purForm(pre){pre=pre||{};let lines=(pre.lines||[{}]).map(l=>({i:l.i||''
     d.querySelector('#pgo').onclick=async()=>{if(newSup||lines.some(l=>l.nw)){toast('Finish adding the new '+(newSup?'supplier':'material')+' first (or cancel it).');return}if(d.querySelector('#p_sup').value==='_new'){toast('Choose the supplier.');return}const ls=lines.filter(l=>l.i&&+l.q>0).map(l=>Object.assign({i:l.i,q:r2(sq(l)),amt:r2(+l.amt||0),exp:l.exp||''},l.u==='b'?{bq:+l.q,bu:S.inv.items[l.i].bu}:{}));
       if(!ls.length){toast('Add at least one material with a quantity.');return}
       const {sub,vat}=tot();const pay=d.querySelector('#p_pay').value;const date=d.querySelector('#p_date').value||today();const ts=date===today()?Date.now():new Date(date+'T12:00:00').getTime();
+      if(ed){const month=date.slice(0,7);const moved=month!==ed.date.slice(0,7);const id=moved?uid('p'):ed.id;const by=S.myName||(cashier?staffName(cashier):'')||'Manager';
+        const supv=d.querySelector('#p_sup').value;const total=r2(sub+vat);const rec=Object.assign({},ed,{id,ts:date===ed.date?ed.ts:ts,date,sup:supv,inv:d.querySelector('#p_inv').value.trim(),lines:ls,sub,vat,total});delete rec._doc;
+        if(ed.paid&&ed.payDate===ed.date&&date!==ed.date)rec.payDate=date;
+        rec.edits=Object.assign({},ed.edits||{},{[uid('e')]:{ts:Date.now(),by,from:`Bill ${fmt(ed.total)} (${(ed.lines||[]).length} items)`,to:`${fmt(total)} (${ls.length} items)`}});
+        const st=stockNow();const patch={};const delta={};(ed.lines||[]).forEach(l=>{const x=delta[l.i]||(delta[l.i]={q:0,amt:0});x.q-=+l.q||0;x.amt-=+l.amt||0});ls.forEach(l=>{const x=delta[l.i]||(delta[l.i]={q:0,amt:0});x.q+=l.q;x.amt+=l.amt});
+        for(const k in delta){const v=S.inv.items[k];if(!v)continue;const dq=r2(delta[k].q),da=r2(delta[k].amt);if(!dq&&!da)continue;const cur=st[k]||0;const nq=r2(cur+dq);const pt={qty:nq,asOf:Date.now()};
+          const val=Math.max(0,cur)*(+v.cost||0)+da;if(nq>0.0001&&val>0)pt.cost=Math.round(val/nq*1000)/1000;patch[k]=pt}
+        d.querySelector('#pgo').disabled=true;
+        try{if(moved)await upsert('pur/'+ed._doc,{},{o:{[ed.id]:{del:true,movedTo:id}}});await upsert('pur/'+month,{m:month,o:{}},{o:{[id]:rec}});if(Object.keys(patch).length)await upsert('cfg/inv',{items:{}},{items:patch});
+          closeModal();toast('Purchase updated · stock adjusted')}catch(e){fail(e);d.querySelector('#pgo').disabled=false}
+        return}
       const rec={id:uid('p'),ts,date,sup:d.querySelector('#p_sup').value,inv:d.querySelector('#p_inv').value.trim(),lines:ls,sub,vat,total:r2(sub+vat),paid:pay!=='credit',method:pay==='credit'?'':pay==='cashout'?'cash':pay,drawer:pay==='cash',payDate:pay==='credit'?'':date,po:pre.po||'',by:cashier};
       const st=stockNow();const patch={};const add={};ls.forEach(l=>{add[l.i]=add[l.i]||{q:0,amt:0};add[l.i].q+=l.q;add[l.i].amt+=l.amt});
       for(const k in add){const v=S.inv.items[k];const cur=Math.max(0,st[k]||0);const q=add[k].q;const p={qty:r2(cur+q),asOf:Date.now()};
@@ -1492,9 +1545,10 @@ function purView(id){const p=S.pur[id];if(!p)return;const mgr=isManagerUnlocked(
   <div class="tl"><span>Subtotal</span><span>${fmt(p.sub)}</span></div><div class="tl"><span>VAT</span><span>${fmt(p.vat)}</span></div><div class="tl total"><span>Total</span><span>${aed(p.total)}</span></div>
   <div class="panel" style="background:var(--surface-2);padding:10px 12px"><div class="lbl">Payment</div><div style="margin-top:2px">${payLabel(p)}</div>
    ${edits.length?`<div class="small muted" style="margin-top:6px">${edits.slice(0,5).map(e=>`Changed ${new Date(e.ts).toLocaleDateString('en-GB')} ${tstr(e.ts)} by ${esc(e.by||'—')}: ${esc(e.from)} → ${esc(e.to)}`).join('<br>')}</div>`:''}</div></div>
-  <div class="dlg-f">${mgr?'<button class="btn danger" id="pdel">Delete</button>':''}${p.paid?(mgr?'<button class="btn" id="pedit">Edit payment</button>':''):(S.mode!=='readonly'?'<button class="btn pri" id="ppay">Pay supplier</button>':'')}</div>`,d=>{
+  <div class="dlg-f">${mgr?'<button class="btn danger" id="pdel">Delete</button><button class="btn" id="pbill">Edit bill</button>':''}${p.paid?(mgr?'<button class="btn" id="pedit">Edit payment</button>':''):(S.mode!=='readonly'?'<button class="btn pri" id="ppay">Pay supplier</button>':'')}</div>`,d=>{
    const pp=d.querySelector('#ppay');if(pp)pp.onclick=()=>supPayForm(p,false);
    const pe=d.querySelector('#pedit');if(pe)pe.onclick=()=>supPayForm(p,true);
+   const pb=d.querySelector('#pbill');if(pb)pb.onclick=()=>purForm({edit:p,sup:p.sup,inv:p.inv,date:p.date,vat:+p.vat>0,lines:p.lines});
    const pd=d.querySelector('#pdel');if(pd)pd.onclick=()=>confirmBox('Delete this purchase?','The bill is removed from reports. Stock is not reduced; do a count if the goods were never received.','Delete',()=>upsert('pur/'+p._doc,{},{o:{[p.id]:{del:true}}}),true)})}
 function supPayForm(p,editing){const cur=editing?pmKey(p):'cash';const who=S.myName||(cashier?staffName(cashier):'')||'Manager';const plain=x=>String(x).replace(/<[^>]+>/g,'');
   openModal(`<div class="dlg-h"><h2>${editing?'Edit payment':'Pay'} · ${esc(supName(p.sup))} ${aed(p.total)}</h2><button class="btn ghost" data-close>Cancel</button></div><div class="dlg-b">
