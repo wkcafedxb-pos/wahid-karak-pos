@@ -491,7 +491,7 @@ function buildPosDay(d,R){
     if(p.date===d){if(von){add('1200',+p.sub||0,'',+p.vat?'P':'');if(+p.vat)add('1300',+p.vat,'','P')}else add('1200',+p.total||0);add('2000',-(+p.total||0),sup);
       const s=A.sup[p.sup]||{};docs.push({k:'pur',sup:s.name||p.sup,trn:s.trn||'',inv:p.inv||'',net:r2(+p.sub||0),vat:r2(+p.vat||0)})}
     if(p.paid&&p.payDate===d){add('2000',+p.total||0,sup);const k=p.petty?'petty':p.method==='cash'?(p.drawer?'cash':'cashout'):(p.method||'cash');add(PM_ACCT[k]||'1010',-(+p.total||0))}}
-  for(const m of R.movs){if(m.del||m.date!==d)continue;const v=+m.val||0;if(m.t==='waste'){add('5020',v);add('1200',-v)}else if(m.t==='count'){add('1200',v);add('5020',-v)}}
+  for(const m of R.movs){if(m.del||m.date!==d)continue;const v=+m.val||0;if(m.t==='waste'){add('5020',v);add('1200',-v)}else if(m.t==='count'){add('1200',v);add(m.norc?'5000':'5020',-v)}}
   const cl=R.close||{};let closed=!!cl.closed;
   for(const h of Object.values(cl.hand||{})){const kd=h.kind||'hand';const got=+h.got||0;const who='e:'+(h.rider||'');
     if(kd==='hand'){add('1000',got);add('1030',-(+h.expected||0),who);add('1120',r2((+h.expected||0)-got),who)}

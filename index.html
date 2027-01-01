@@ -459,6 +459,8 @@ function itemCost(it,dep,type,noCh){if(!it)return 0;dep=dep||0;const rc=it.recip
 /* materials used by one of this item, including the items inside a combo */
 function effRecipe(it,dep){const out={};if(!it)return out;dep=dep||0;const rc=it.recipe||{};for(const k in rc)if(+rc[k]>0)out[k]=(out[k]||0)+(+rc[k]);
   const cb=it.combo||{};if(dep<3)for(const k in cb){if(k==='_ch')continue;const q=+cb[k]||0;const sub=S.menu.items[k];if(q<=0||!sub||sub.del)continue;const r=effRecipe(sub,dep+1);for(const m in r)out[m]=(out[m]||0)+r[m]*q}return out}
+/* materials used in at least one recipe (directly, in a combo or as a combo choice) */
+function recipeMats(){const set=new Set();for(const it of Object.values(S.menu.items||{})){if(!it||it.del)continue;Object.keys(effRecipe(it)).forEach(k=>set.add(k))}return set}
 function lineRecipe(l,type){const it=S.menu.items[l.i];const out=effRecipe(it);for(const c of l.cx||[]){const r=effRecipe(S.menu.items[c]);for(const k in r)out[k]=(out[k]||0)+r[k]}
   if(type==='dine')for(const k in out){const v=S.inv.items[k];if(v&&v.pack)delete out[k]}return out}
 /* packing materials (cups, lids, boxes, bags) are only used for takeaway, car and delivery orders */
@@ -995,7 +997,7 @@ function agg(orders,exps,purs,movs){
     for(const l of o.lines){const k=l.i||l.n;const it=a.items[k]||(a.items[k]={n:l.n,q:0,rev:0,cost:0});it.q+=l.q;it.rev+=l.p*l.q;it.cost+=(l.c||0)*l.q;a.cogs+=(l.c||0)*l.q}}
   for(const e of exps){if(e.del)continue;const amt=+e.amt||0;const v=e.vat?r2(amt*5/105):0;a.expNet+=amt-v;a.expVat+=v;a.expCats[e.cat]=(a.expCats[e.cat]||0)+amt;if(e.drawer)a.cashExp+=amt}
   for(const p of purs||[]){if(p.del)continue;a.purch+=+p.total||0;a.purVat+=+p.vat||0}
-  for(const m of movs||[]){if(m.del)continue;if(m.t==='waste')a.waste+=+m.val||0;else if(m.t==='count'&&m.val<0)a.waste+=-m.val}
+  for(const m of movs||[]){if(m.del)continue;if(m.t==='waste')a.waste+=+m.val||0;else if(m.t==='count'&&m.norc)a.cogs-=+m.val||0;else if(m.t==='count'&&m.val<0)a.waste+=-m.val}
   if(!vatReg()){a.expNet+=a.expVat;a.expVat=0;a.purVat=0}
   a.profit=a.net-a.cogs-a.waste-a.comm-a.expNet;a.avg=a.n?a.gross/a.n:0;return a}
 function niceMax(v){if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
@@ -1340,8 +1342,9 @@ RM.expiry=function(){const bs=batches();const t=today();const st=stockNow();
 RM.levels=function(){const st=stockNow();const u=usagePerDay(14);const q=UI.stockQ.toLowerCase();const list=invItems().filter(v=>!q||v.name.toLowerCase().includes(q));
   const value=invItems().reduce((s,v)=>s+Math.max(0,st[v.id])*(+v.cost||0),0);const low=invItems().filter(v=>stockState(v,st[v.id])!=='ok');
   const stale=invItems().filter(v=>v.asOf&&dkey(v.asOf)<WIN).length;const owe=payables().reduce((s,p)=>s+p.total,0);
-  const wasteM=movList().filter(m=>m.date&&m.date.slice(0,7)===today().slice(0,7)).reduce((s,m)=>s+(m.t==='waste'?m.val:(m.t==='count'&&m.val<0?-m.val:0)),0);
+  const wasteM=movList().filter(m=>m.date&&m.date.slice(0,7)===today().slice(0,7)).reduce((s,m)=>s+(m.t==='waste'?m.val:(m.t==='count'&&m.val<0&&!m.norc?-m.val:0)),0);
   return `<p class="muted" style="margin:0 0 12px;max-width:72ch">Stock goes down by itself with every sale, using each menu item's recipe. Record supplier deliveries as <b>Purchases</b>, spoiled goods as <b>Wastage</b>, and do a <b>Stock count</b> weekly to keep numbers true.</p>
+  ${(()=>{const rm=recipeMats();const nr=invItems().filter(v=>!rm.has(v.id)).length;return nr?`<div class="banner" style="white-space:normal;display:block">${nr} material(s) are not in any recipe, so sales don't reduce them. Do a <b>Stock count</b> at least monthly: what was used is then charged to cost of sales.</div>`:''})()}
   ${stale?`<div class="banner">${stale} item(s) were last counted over a month ago. A stock count will correct them.</div>`:''}
   <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="lbl">Stock value</div><div class="v">${aed(value)}</div><div class="d">at average cost</div></div><div class="kpi"><div class="lbl">Low or out</div><div class="v num" style="color:${low.length?'var(--warn)':'inherit'}">${low.length}</div><div class="d">of ${invItems().length} items</div></div><div class="kpi"><div class="lbl">Owed to suppliers</div><div class="v">${fmt(owe)}</div><div class="d">${payables().length} unpaid bills</div></div><div class="kpi"><div class="lbl">Wastage this month</div><div class="v" style="color:${wasteM?'var(--bad)':'inherit'}">${fmt(wasteM)}</div><div class="d">AED at cost</div></div></div>
   <div class="row" style="margin-bottom:10px"><input data-in="stockQ" id="stockQ" placeholder="Search materials" value="${esc(UI.stockQ)}" style="max-width:340px"><button class="btn" data-a="newInv">+ Material</button></div>
@@ -1496,11 +1499,11 @@ function wholeCount(ids){const st=stockNow();const list=invItems().filter(v=>!id
   openModal(`<div class="dlg-h"><h2>${ids?'Count '+esc(list[0].name):'Stock count'}</h2><button class="btn ghost" data-close>Cancel</button></div>
   <div class="dlg-b"><p class="small muted" style="margin:0">Enter what is actually on the shelf. Leave a box empty to skip that item.</p>
   <div class="tbl-wrap"><table><thead><tr><th>Material</th><th class="r">System</th><th>Counted</th></tr></thead><tbody>${list.map(v=>`<tr><td>${esc(v.name)} <span class="small muted">${esc(v.store||'')}</span></td><td class="r">${fmt(st[v.id])} ${esc(v.unit)}</td><td style="min-width:110px"><input data-cnt="${v.id}" type="number" step="any" ${ids?`value="${st[v.id]}"`:''}></td></tr>`).join('')}</tbody></table></div></div>
-  <div class="dlg-f"><button class="btn pri" id="cg">Save count</button></div>`,d=>{d.querySelector('#cg').onclick=async()=>{const ts=Date.now();const m=mkey(ts);const movs={};const patch={};let lost=0;
+  <div class="dlg-f"><button class="btn pri" id="cg">Save count</button></div>`,d=>{d.querySelector('#cg').onclick=async()=>{const ts=Date.now();const m=mkey(ts);const movs={};const patch={};let lost=0,used=0;const rm=recipeMats();
    d.querySelectorAll('[data-cnt]').forEach(x=>{if(x.value==='')return;const i=x.dataset.cnt;const q=+x.value;const diff=r2(q-st[i]);patch[i]={qty:q,asOf:ts};
-     if(Math.abs(diff)>0.0001){const v=S.inv.items[i];const val=r2(diff*(+v.cost||0));if(val<0)lost+=-val;const id=uid('c');movs[id]={id,t:'count',ts,date:dkey(ts),i,diff,val,reason:'Stock count',by:cashier}}});
+     if(Math.abs(diff)>0.0001){const v=S.inv.items[i];const val=r2(diff*(+v.cost||0));const nr=!rm.has(i);if(val<0){if(nr)used+=-val;else lost+=-val}const id=uid('c');movs[id]=Object.assign({id,t:'count',ts,date:dkey(ts),i,diff,val,reason:nr?'Used (from stock count)':'Stock count',by:cashier},nr?{norc:1}:{})}});
    if(!Object.keys(patch).length){toast('Nothing entered.');return}
-   try{if(Object.keys(movs).length)await upsert('mov/'+m,{m,o:{}},{o:movs});await upsert('cfg/inv',{items:{}},{items:patch});closeModal();toast(lost?`Count saved · shortage ${aed(lost)}`:'Count saved')}catch(e){fail(e)}}})}
+   try{if(Object.keys(movs).length)await upsert('mov/'+m,{m,o:{}},{o:movs});await upsert('cfg/inv',{items:{}},{items:patch});closeModal();toast(['Count saved',used?'used '+aed(used):'',lost?'shortage '+aed(lost):''].filter(Boolean).join(' · '))}catch(e){fail(e)}}})}
 function supForm(id){const s=id?S.sup.items[id]:{};
   openModal(`<div class="dlg-h"><h2>${id?'Edit supplier':'New supplier'}</h2><button class="btn ghost" data-close>Cancel</button></div>
   <div class="dlg-b"><div class="fgrid"><label class="field"><span class="lbl">Name</span><input id="u_name" value="${esc(s.name||'')}" placeholder="e.g. Al Ain Dairy distributor"></label>
