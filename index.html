@@ -680,10 +680,16 @@ function payDialog(){
       else{const b=custBal(c);const lim=+c.limit||0;const over=lim&&b.bal+t.total>lim;body=`<p><b>${esc(c.name)}</b> owes ${aed(b.bal)} now; after this bill ${aed(b.bal+t.total)}.${lim?` Limit ${aed(lim)}.`:''}</p>${over?`<div class="banner" style="background:var(--bad-soft)">This bill goes over the credit limit.</div>`:''}`}}
     if(method==='split')body=`<div class="fgrid"><label class="field"><span class="lbl">Cash</span><input id="spCash" class="num" inputmode="decimal" placeholder="0.00"></label><label class="field"><span class="lbl">Card</span><input id="spCard" class="num" inputmode="decimal" placeholder="0.00"></label></div><p class="small muted" id="spMsg">Amounts must add up to ${aed(t.total)}.</p>`;
     if(method==='platform'){const p=(S.settings.platforms||[]).find(x=>x.id===cart.plat);body=`<p>${esc(p?p.name:'Platform')} collects payment. Commission of ${p?p.comm:0}% is deducted in Reports.</p><div class="field"><span class="lbl">Platform order ID</span><input id="platRef" placeholder="e.g. 7741-2093"></div>`}
-    openModal(`<div class="dlg-h"><h2>Charge ${aed(t.total)}</h2><button class="btn ghost" data-close>Cancel</button></div>
-     <div class="dlg-b"><div class="seg">${methods.map(m=>`<button class="${m===method?'on':''}" data-m="${m}">${m==='split'?'Split':PAYN[m].split(' ')[0]}</button>`).join('')}</div>${body}</div>
+    const bd=cart.bd&&cart.bd<today()?cart.bd:'';const mgr=S.role==='owner'||S.mode==='local';const bdClosed=bd&&S.closes[bd]&&S.closes[bd].closed;
+    const bdHtml=mgr?`<details ${bd?'open':''} style="border-top:1px solid var(--line);padding-top:10px"><summary class="small" style="cursor:pointer;color:var(--muted)">${bd?'<b style="color:var(--bad)">Earlier date: '+dstr(bd)+'</b>':'Record on an earlier date (missed sale)…'}</summary>
+      <div class="row" style="margin-top:8px"><label class="field" style="flex:1"><span class="lbl">Sale date</span><input id="bdDate" type="date" max="${today()}" value="${bd||today()}"></label>${bd?'<button class="btn sm ghost" id="bdClr">Use today</button>':''}</div>
+      ${bd?`<p class="small" style="margin:6px 0 0;color:var(--bad)">This bill is saved on ${dstr(bd)}: it goes into that day's sales, VAT and stock. It is not sent to the kitchen and gets a B token.${bdClosed?' That day was already closed: open Day close for '+dstr(bd)+' and close it again so the totals include this bill.':''}</p>`:''}</details>`:'';
+    openModal(`<div class="dlg-h"><h2>Charge ${aed(t.total)}${bd?' · '+dstr(bd):''}</h2><button class="btn ghost" data-close>Cancel</button></div>
+     <div class="dlg-b"><div class="seg">${methods.map(m=>`<button class="${m===method?'on':''}" data-m="${m}">${m==='split'?'Split':PAYN[m].split(' ')[0]}</button>`).join('')}</div>${body}${bdHtml}</div>
      <div class="dlg-f"><button class="btn pri big" id="payGo" style="flex:1">Confirm payment</button></div>`,dlg=>{
       dlg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{method=b.dataset.m;draw()});
+      const bdi=dlg.querySelector('#bdDate');if(bdi)bdi.onchange=()=>{const v=bdi.value;if(v>today()){toast('A sale cannot be in the future.');bdi.value=today();return}cart.bd=v&&v<today()?v:'';saveCart();draw()};
+      const bdc=dlg.querySelector('#bdClr');if(bdc)bdc.onclick=()=>{cart.bd='';saveCart();draw()};
       dlg.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='pickCust'){closeModal();pickCustomer(()=>payDialog());return}if(k==='exact')tend=String(t.total);else tend=String((+tend||0)+(+k));draw()});
       const ti=dlg.querySelector('#tend');if(ti){if(!COARSE)ti.focus();ti.oninput=()=>{tend=ti.value;const ch=r2((+tend||0)-t.total);const el=dlg.querySelector('.change');el.textContent=tend?(ch<0?'Short '+fmt(-ch):fmt(ch)):'0.00';el.style.color=tend&&ch<0?'var(--bad)':'var(--cardamom)'};ti.onkeydown=e=>{if(e.key==='Enter')dlg.querySelector('#payGo').click()}}
       dlg.querySelector('#payGo').onclick=async()=>{
@@ -706,11 +712,12 @@ async function claimToken(){const local=nextToken();if(!FS||!DB||!DB.fb||devCode
       new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),3000))]);return String(n)}
   catch(e){console.warn('token fallback',e&&e.message);return local}}
 async function finalize(pay,tendered,change,ref){
-  const tokNo=await claimToken();
-  const t=calc(cart);const ts=Date.now();const date=dkey(ts);const tk=cart.ticket&&S.tickets[cart.ticket];
+  const bdate=cart.bd&&cart.bd<today()&&(S.role==='owner'||S.mode==='local')?cart.bd:'';
+  const tokNo=bdate?'B'+(ordersOn(bdate).filter(x=>String(x.no).startsWith('B')).length+1):await claimToken();
+  const t=calc(cart);const ts=bdate?new Date(bdate+'T12:00:00').getTime()+(Date.now()%60000):Date.now();const date=bdate||dkey(ts);const tk=cart.ticket&&S.tickets[cart.ticket];
   const o={id:uid('o'),no:tokNo,ts,date,dev:DEV,type:cart.type,table:cart.table||'',car:cart.car||'',plat:cart.type==='deliv'?cart.plat:'',cust:cart.cust||'',rider:cart.type==='deliv'?(cart.rider||(tk&&tk.rider)||''):'',address:(tk&&tk.address)||'',outTs:(tk&&tk.outTs)||0,delivTs:cart.delivTs||(tk&&tk.delivTs)||0,collector:cart.collector||'',
     lines:cart.lines.map(l=>Object.assign({i:l.i,n:l.n,p:l.p,q:l.q,m:l.m||[],note:l.note||'',c:S.menu.items[l.i]?lineCost(l,cart.type):(l.c||0),cat:l.cat||''},l.cx&&l.cx.length?{cx:l.cx}:{},l.free?{free:l.free}:{})),
-    sub:t.sub,disc:t.disc,net:t.net,vat:t.vat,total:t.total,pay,tendered,change,ref,by:cashier||'',status:tk&&tk.status?((tk.web||tk.cod)&&(tk.status==='ready'||cart.delivTs)?'done':tk.status):'new',note:cart.note||''};
+    sub:t.sub,disc:t.disc,net:t.net,vat:t.vat,total:t.total,pay,tendered,change,ref,by:cashier||'',...(bdate?{bd:{on:Date.now(),by:cashier||''}}:{}),status:bdate?'done':tk&&tk.status?((tk.web||tk.cod)&&(tk.status==='ready'||cart.delivTs)?'done':tk.status):'new',note:cart.note||''};
   const shard=Math.floor(new Date(ts).getHours()/6);
   const path=`orders/${date}_${DEV}_${shard}`;
   await upsert(path,{date,dev:DEV,o:{}},{o:{[o.id]:o}});
