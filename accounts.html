@@ -277,7 +277,7 @@ const ACC_KW={'1000':'till drawer cash','1005':'petty cash','1010':'bank current
  '1500':'kitchen equipment machine fridge chiller boiler oven gas stove','1510':'furniture fittings tables chairs counter','1520':'vehicle car bike motorcycle','1530':'computer laptop pos printer tablet hardware','1540':'fit out fitout leasehold improvement shop interior signage partition','1550':'advance supplier capital work installation',
  '2000':'supplier payable creditor','2010':'accrued expense accrual','2020':'salary payable wages owed','2100':'output vat','2110':'vat payable fta','2200':'corporate tax payable','2300':'owner shareholder partner loan personal paid by owner','2600':'bank loan',
  '3000':'share capital','3100':'retained earnings','3200':'drawings dividend owner withdrawal','3900':'opening balance equity',
- '4000':'sales revenue counter takeaway','4010':'talabat deliveroo careem platform sales','4900':'other income','4910':'gain sale of asset disposal',
+ '4000':'sales revenue counter takeaway','4090':'discount staff meal offer promotion','4010':'talabat deliveroo careem platform sales','4900':'other income','4910':'gain sale of asset disposal',
  '5000':'cost of goods materials milk tea sugar ingredients food purchases','5010':'packaging cups lids bags containers','5020':'wastage expired damaged stock count',
  '6000':'salary basic wages','6001':'transport allowance phone allowance other allowance','6002':'overtime bonus incentive','6003':'housing allowance hra accommodation allowance','6004':'food allowance meal','6010':'visa emirates id medical insurance labour card accommodation ticket uniform mohre immigration',
  '6015':'training course food handler certificate haccp pic dubai municipality health card occupational','6020':'gratuity end of service eosb','6100':'supplies consumables cleaning tissue detergent','6200':'rent shop lease','6210':'lease premium key money previous tenant agent commission broker brokerage real estate tenancy','6300':'dewa electricity water','6310':'gas lpg cylinder','6320':'phone mobile internet du etisalat e&','6400':'repair maintenance ac plumber electrician service',
@@ -365,7 +365,7 @@ const COA_DEF=[
  ['2100','VAT output tax','vat',{sys:1}],['2110','VAT payable to FTA','vat',{sys:1}],['2200','Corporate tax payable','tax',{sys:1}],
  ['2300','Amount due to shareholder (owner)','sh',{sys:1,money:1}],['2500',"End-of-service benefits provision",'eosb',{sys:1,party:'e'}],['2600','Bank loans','loan',{}],
  ['3000','Share capital','cap',{}],['3100','Retained earnings','re',{sys:1}],['3200','Dividends and drawings','draw',{}],['3900','Opening balance equity','obe',{sys:1}],
- ['4000','Sales – cafe (counter and delivery)','rev',{sys:1}],['4010','Sales – delivery platforms','rev',{sys:1}],['4900','Other income','oinc',{}],['4910','Gain on disposal of assets','oinc',{sys:1}],
+ ['4000','Sales – cafe (counter and delivery)','rev',{sys:1}],['4010','Sales – delivery platforms','rev',{sys:1}],['4090','Discounts given (POS)','rev',{sys:1}],['4900','Other income','oinc',{}],['4910','Gain on disposal of assets','oinc',{sys:1}],
  ['5000','Cost of goods sold – materials','cos',{sys:1}],['5010','Packaging','cos',{}],['5020','Wastage and stock count differences','cos',{sys:1}],
  ['6000','Salaries and wages','staff',{sys:1}],['6001','Other allowances (transport etc.)','staff',{}],['6002','Overtime and bonuses','staff',{}],['6003','Housing allowance (HRA)','staff',{}],['6004','Food allowance','staff',{}],['6010','Staff visas, accommodation and insurance','staff',{}],['6015','Staff training and certificates','staff',{}],['6020','End-of-service benefits expense','staff',{sys:1}],
  ['6100','Cafe supplies and consumables','admin',{}],['6200','Rent','occ',{}],['6210','Lease premium and agent commission (spread over the lease)','occ',{}],['6300','Utilities – DEWA','occ',{}],['6310','Gas','occ',{}],
@@ -474,7 +474,7 @@ function buildPosDay(d,R){
   const sv=vatOn(d)||R.orders.some(o=>o.date===d&&!o.void&&+o.vat)?'S':'';
   for(const o of R.orders){if(o.date!==d||o.void)continue;n++;
     sales+=+o.total||0;vat+=+o.vat||0;
-    add(o.plat?'4010':'4000',-(+o.net||0),'',sv);add('2100',-(+o.vat||0),'',sv);
+    {const osub=+o.sub||0,od=+o.disc||0,after=osub-od;const dEx=od>0.004&&osub>0?r2(od*(after>0.004?(+o.net||0)/after:1)):0;add(o.plat?'4010':'4000',-((+o.net||0)+dEx),'',sv);if(dEx)add('4090',dEx,'',sv)}add('2100',-(+o.vat||0),'',sv);
     let paid=0;for(const k in (o.pay||{})){const v=+o.pay[k]||0;paid+=v;
       if(k==='cash')add(o.collector?'1030':'1000',v,o.collector?'e:'+o.collector:'');else if(k==='card')add('1020',v);
       else if(k==='credit')add('1100',v,'c:'+(o.cust||''));else if(k==='platform')add('1110',v,'x:'+(o.plat||'other'));else add('1000',v)}
@@ -709,7 +709,7 @@ function printEntry(e){const c=checkLines(e.lines);printReport(SRC_N[e.src]==='J
    Assets and expenses normally carry a debit balance; liabilities, equity and income a credit balance.
    A balance on the other side is flagged: it is often an advance (supplier debit, customer credit),
    an overdrawn bank, a missing entry or a posting to the wrong account. */
-const SIDE_OVR={'1590':'cr','3200':'dr','3100':'any','3900':'any','2110':'any','1300':'any','2100':'any','6950':'any','6990':'any','4910':'any','2300':'cr','2500':'cr'};
+const SIDE_OVR={'4090':'dr','1590':'cr','3200':'dr','3100':'any','3900':'any','2110':'any','1300':'any','2100':'any','6950':'any','6990':'any','4910':'any','2300':'cr','2500':'cr'};
 function normalSide(code){if(SIDE_OVR[code])return SIDE_OVR[code];const t=atype(code);return ['asset','expense'].includes(t)?'dr':'cr'}
 const isOdd=(code,v)=>{const s=normalSide(code);return Math.abs(v)>0.004&&s!=='any'&&(s==='dr'?v<0:v>0)};
 const fmtDC=v=>Math.abs(v)<0.005?'–':fmt(Math.abs(v))+(v>0?' Dr':' Cr');
